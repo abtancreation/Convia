@@ -60,3 +60,39 @@ body {
     radial-gradient(60% 720px at 7% 100%, rgb(255 147 240 / 0.45), transparent 100%),
     radial-gradient(60% 700px at 79% 100%, rgb(90 40 153 / 0.65), transparent 100%);
 }
+
+.cta-glow-pricing {
+  background:
+    radial-gradient(60% 80% at 50% 0%, rgb(255 147 240 / 0.55), transparent 100%),
+    radial-gradient(55% 90% at 0% 100%, rgb(146 103 244 / 0.6), transparent 100%),
+    radial-gradient(55% 90% at 100% 80%, rgb(255 207 1 / 0.55), transparent 100%),
+    #3a1f33;
+}
+
+.cta-glow-warm {
+  background:
+    radial-gradient(70% 80% at 50% 0%, rgb(255 111 0 / 0.55), transparent 100%),
+    radial-gradient(55% 90% at 0% 100%, rgb(90 40 153 / 0.5), transparent 100%),
+    radial-gradient(55% 90% at 100% 100%, rgb(174 68 20 / 0.55), transparent 100%),
+    #2a1410;
+}
+
+/* Colour washes at the top of the marketing pages. */
+.wash-pricing {
+  background:
+    radial-gradient(55% 90% at 0% 0%, rgb(167 136 23 / 0.6), transparent 100%),
+    radial-gradient(55% 90% at 100% 0%, rgb(146 103 244 / 0.6), transparent 100%),
+    radial-gradient(45% 35% at 0% 62%, rgb(220 97 8 / 0.3), transparent 100%);
+}
+
+.wash-solutions {
+  background:
+    radial-gradient(45% 90% at 0% 0%, rgb(211 123 199 / 0.35), transparent 100%),
+    radial-gradient(55% 90% at 100% 0%, rgb(90 40 153 / 0.6), transparent 100%);
+}
+
+.wash-organizers {
+  background:
+    radial-gradient(55% 90% at 0% 0%, rgb(167 136 23 / 0.35), transparent 100%),
+    radial-gradient(60% 95% at 90% 0%, rgb(2 186 90 / 0.5), transparent 100%);
+}
