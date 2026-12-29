@@ -14,6 +14,11 @@ npm run dev
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
+## Deploy
+
+Vercel builds from `main`. Import the repo at vercel.com/new and keep the detected Next.js settings.
+Set `NEXT_PUBLIC_SITE_URL` only if the site uses a different domain from the Vercel production one.
+
 ## Design
 
 Figma: [CONVIA 2026](https://www.figma.com/design/kKTFDWDNTunWo5MG4eeRQf/CONVIA-2026). Colour tokens live in `src/app/globals.css`.
