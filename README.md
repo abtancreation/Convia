@@ -1,2 +1,54 @@
 # Convia
-My project
+
+Event ticketing for Africa: create events, sell tickets and check guests in.
+
+Frontend: Next.js (App Router), React, TypeScript, Tailwind CSS, Redux Toolkit, Sonner.
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+
+## Design
+
+Figma: [CONVIA 2026](https://www.figma.com/design/kKTFDWDNTunWo5MG4eeRQf/CONVIA-2026). Colour tokens live in `src/app/globals.css`.
+
+## Layout
+
+| Folder | What is in it |
+|---|---|
+| `src/app` | Pages and route files |
+| `src/components` | Shared UI and checkout |
+| `src/services` | The only place that talks to data. Swap the samples for API calls here |
+| `src/store` | Redux slices |
+| `src/hooks` | Hooks over the store |
+| `src/lib` | Pure rules: money, dates, ticket sales (tested) |
+| `src/data` | Sample events (dated 2027 so checkout stays open) |
+
+Sample events for each checkout state: `/events/detty-december-fest`, `/events/community-meetup` (free),
+`/events/sold-out-night`, `/events/last-year-show` (sales ended).
+
+## Built so far
+
+Home (first version), event list, event page with link previews, checkout, ticket, find my ticket,
+log in, sign up, password reset, legal pages (draft text), not found, error and loading.
+
+## Not connected yet
+
+Accounts, payments, orders and ticket emails need the backend. Checkout is a preview: no money moves.
+Google sign-in is not added yet.
+
+## Still to build
+
+Full marketing pages, create-event flow, organizer dashboard, payouts, check-in scanner.
+
+## Before launch
+
+- Add the licensed fonts (Ganky, Satoshi); Manrope stands in for now.
+- Have the terms, privacy and refund pages reviewed.
+- Keep secret keys on the server. This repository is public.

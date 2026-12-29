@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope";
+
+/* Convia tokens, taken from the Figma file. Use these, not one-off hex codes. */
+@theme {
+  --color-brand: #5a2899;
+  --color-brand-950: #331b51;
+  --color-brand-800: #64349f;
+  --color-brand-700: #774baa;
+  --color-brand-200: #e1d3ec;
+  --color-brand-50: #f9f7fb;
+  --color-yellow: #ffcf01;
+  --color-yellow-deep: #a78817;
+  --color-yellow-tint: #fff8e0;
+  --color-green: #02ba5a;
+  --color-green-deep: #10a651;
+  --color-green-tint: #f1faf3;
+  --color-danger: #d92d20;
+  --color-cream: #fff7e9;
+  --color-panel: #f7f7f7;
+  --color-line: #e9e9e9;
+  --color-muted: #7a7a7a;
+  --color-ink: #545454;
+  --color-surface: #171717;
+
+  /* Manrope stands in until the licensed fonts (Ganky, Satoshi) are added. */
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --font-display: "Manrope Variable", system-ui, sans-serif;
+}
+
+body {
+  background: #000;
+  color: #fff;
+  font-family: var(--font-sans);
+}
