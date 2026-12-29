@@ -28,13 +28,16 @@ const event = (slug: string, title: string, theme: CardTheme, extra: Partial<Con
 export const events: ConviaEvent[] = [
   event("detty-december-fest", "Detty December Fest Grand Opening Concert ft. Wizkid", "yellow", {
     poster: "/landing/poster-detty.webp",
+    banner: "/landing/wide-detty.webp",
   }),
   event("indie-app-launchpad", "Indie App launchpad: Shipaton Lagos 2027", "orange", {
     poster: "/landing/poster-indie.webp",
+    banner: "/landing/wide-indie.webp",
     description: "Meet the builders shipping new apps in Lagos.",
   }),
   event("afrojuju-night", "Afrojuju Night — Wole Adesanya", "pink", {
     poster: "/landing/poster-afrojuju.webp",
+    banner: "/landing/wide-afrojuju.webp",
     startsAt: "2027-08-30T20:00:00+01:00",
     salesEndAt: "2027-08-29T23:59:00+01:00",
     tiers: tiers(100, 12000),

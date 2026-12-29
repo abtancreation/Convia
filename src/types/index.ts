@@ -17,6 +17,8 @@ export type ConviaEvent = {
   salesEndAt: string;
   tiers: TicketTier[];
   poster?: string;
+  /** Landscape artwork for the expanded card. Falls back to the poster. */
+  banner?: string;
   theme: CardTheme;
   /** Text after the start time, for example "Dawn". */
   endLabel?: string;

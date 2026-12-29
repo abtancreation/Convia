@@ -4,6 +4,7 @@ import { Discover } from "@/components/landing/Discover";
 import { Hero } from "@/components/landing/Hero";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { Platform } from "@/components/landing/Platform";
+import { ScrollNavbar } from "@/components/landing/ScrollNavbar";
 import { Solutions } from "@/components/landing/Solutions";
 import { listFeaturedEvents, listSpotlightEvents } from "@/services/eventService";
 
@@ -11,6 +12,7 @@ export default async function HomePage() {
   const [spotlight, featured] = await Promise.all([listSpotlightEvents(), listFeaturedEvents()]);
   return (
     <div className="overflow-x-clip">
+      <ScrollNavbar />
       <main>
         <Hero events={spotlight} />
         <Discover events={featured} />

@@ -6,7 +6,7 @@ import { formatNaira } from "@/lib/money";
 import type { CardTheme, ConviaEvent } from "@/types";
 
 /* Colours per theme, as set on each card in the Figma file. */
-const themes: Record<CardTheme, { back: string; tint: string; meta: string; button: string; icon: string }> = {
+export const themes: Record<CardTheme, { back: string; tint: string; meta: string; button: string; icon: string }> = {
   yellow: { back: "bg-[#ffcf01]", tint: "bg-[#fff8e0]", meta: "text-[#796317]", button: "bg-[#e7bc0c] text-black", icon: "bg-[#ffcf01] text-black" },
   orange: { back: "bg-[#ff6e00]", tint: "bg-[#fff6ef]", meta: "text-[#9f4910]", button: "bg-[#ff6f00] text-black", icon: "bg-[#ff6f00] text-white" },
   pink: { back: "bg-[#ff93f0]", tint: "bg-[#fff3fd]", meta: "text-[#6d4366]", button: "bg-[#d37bc7] text-black", icon: "bg-[#ff93f0] text-black" },
@@ -25,7 +25,7 @@ export function TicketCard({ event, stacked = false }: { event: ConviaEvent; sta
         <div className="relative aspect-[234/190] w-full shrink-0 overflow-hidden rounded-t-[6.7cqw] bg-gradient-to-br from-brand to-yellow">
           {event.poster && <Image src={event.poster} alt="" fill sizes="280px" className="object-cover" />}
         </div>
-        <h3 className="mt-[2.5cqw] line-clamp-2 text-[max(14px,6.2cqw)] leading-[1.05] font-bold tracking-tight">{event.title}</h3>
+        <h3 className="mt-[1.5cqw] line-clamp-2 text-[max(14px,6.2cqw)] leading-[1.2] font-bold tracking-tight">{event.title}</h3>
         <p className={`mt-[3cqw] flex items-center gap-1 text-[max(11px,3.4cqw)] ${theme.meta}`}>
           <Location size="1.3em" className="shrink-0" />
           <span className="truncate">{event.venue}.</span>

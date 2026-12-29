@@ -4,6 +4,7 @@ import {
 import Link from "next/link";
 import { TicketCard } from "@/components/TicketCard";
 import type { ConviaEvent } from "@/types";
+import { ExpandingEvents } from "./ExpandingEvents";
 
 const categories = [
   { label: "Business", Icon: Briefcase, color: "#feebca" },
@@ -36,13 +37,16 @@ export function Discover({ events }: { events: ConviaEvent[] }) {
           </li>
         ))}
       </ul>
-      <ul className="-mx-6 mt-16 flex snap-x scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 lg:mx-0 lg:mt-28 lg:grid lg:grid-cols-4 lg:gap-[14px] lg:overflow-visible lg:px-0">
+      <ul className="-mx-6 mt-16 flex snap-x scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 lg:mx-0 lg:mt-28 lg:grid lg:grid-cols-4 lg:gap-[14px] lg:overflow-visible lg:px-0 xl:hidden">
         {events.map((event) => (
           <li key={event.slug} className="w-[250px] shrink-0 snap-start lg:w-auto">
             <TicketCard event={event} />
           </li>
         ))}
       </ul>
+      <div className="mt-28 hidden xl:block">
+        <ExpandingEvents events={events} />
+      </div>
       <div className="mt-8 flex justify-center md:mt-10">
         <Link href="/events" className="flex items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white md:px-12 md:py-5 md:text-base">
           Explore All Events
