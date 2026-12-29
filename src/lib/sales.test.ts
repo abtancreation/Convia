@@ -5,6 +5,7 @@ import type { ConviaEvent } from "../types";
 
 const event: ConviaEvent = {
   slug: "x",
+  theme: "yellow",
   title: "X",
   subtitle: "",
   description: "",

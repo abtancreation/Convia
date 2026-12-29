@@ -33,3 +33,30 @@ body {
   color: #fff;
   font-family: var(--font-sans);
 }
+
+/* Scalloped ticket outline, exported from the Figma file. */
+.ticket-mask {
+  mask: url("/landing/ticket-shape.svg") center / 100% 100% no-repeat;
+}
+
+/* Soft colour glows behind the closing call to action. */
+.cta-glow {
+  background:
+    radial-gradient(70% 75% at 50% 0%, rgb(255 111 0 / 0.55), transparent 100%),
+    radial-gradient(55% 90% at 0% 100%, rgb(255 147 240 / 0.6), transparent 100%),
+    radial-gradient(55% 90% at 100% 100%, rgb(90 40 153 / 0.75), transparent 100%),
+    #1a0f0c;
+}
+
+/* The side shapes fade in below the dashboard. */
+.side-shape {
+  mask-image: linear-gradient(to bottom, transparent 8%, black 55%);
+}
+
+/* Violet, pink and purple glows behind the end of the home page. */
+.footer-glow {
+  background:
+    radial-gradient(720px 620px at 50% 510px, rgb(146 103 244 / 0.28), transparent 100%),
+    radial-gradient(60% 720px at 7% 100%, rgb(255 147 240 / 0.45), transparent 100%),
+    radial-gradient(60% 700px at 79% 100%, rgb(90 40 153 / 0.65), transparent 100%);
+}

@@ -16,7 +16,13 @@ export type ConviaEvent = {
   startsAt: string;
   salesEndAt: string;
   tiers: TicketTier[];
+  poster?: string;
+  theme: CardTheme;
+  /** Text after the start time, for example "Dawn". */
+  endLabel?: string;
 };
+
+export type CardTheme = "yellow" | "orange" | "pink" | "lime" | "purple";
 
 export type Attendee = { name: string; email: string; phone: string };
 

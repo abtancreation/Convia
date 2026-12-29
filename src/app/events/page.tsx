@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { EventCard } from "@/components/EventCard";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicHeader } from "@/components/PublicHeader";
+import { TicketCard } from "@/components/TicketCard";
 import { listEvents } from "@/services/eventService";
 
 export const metadata: Metadata = { title: "Explore events" };
@@ -16,8 +16,8 @@ export default async function EventsPage() {
         {events.length === 0 ? (
           <p className="rounded-2xl bg-white p-8 text-center text-ink">No events yet.</p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {events.map((event) => <EventCard key={event.slug} event={event} />)}
+          <div className="mx-auto grid max-w-xs gap-6 sm:max-w-none sm:grid-cols-2 lg:grid-cols-4">
+            {events.map((event) => <TicketCard key={event.slug} event={event} />)}
           </div>
         )}
       </main>

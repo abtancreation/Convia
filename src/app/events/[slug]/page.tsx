@@ -31,7 +31,7 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
         <div className="h-64 rounded-3xl bg-gradient-to-br from-brand to-yellow" />
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-4xl font-extrabold md:text-5xl">{event.title}</h1>
-          <p className="text-lg">{event.subtitle}</p>
+          {event.subtitle && <p className="text-lg">{event.subtitle}</p>}
           <p className="text-white/70">{formatEventDate(event.startsAt)} · {event.venue}</p>
         </div>
         <p className="text-white/80">{event.description}</p>
