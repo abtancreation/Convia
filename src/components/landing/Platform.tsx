@@ -20,41 +20,41 @@ const chips = [
 
 export function Platform() {
   return (
-    <section id="platform" className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-36">
+    <section id="platform" className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-36 lg:pt-[6.25rem]">
       <div className="flex flex-col items-center gap-4 text-center lg:flex-row lg:items-start lg:justify-between lg:text-left">
-        <h2 className="text-[28px] leading-none font-bold tracking-[-0.05em] md:text-[64px]">
+        <h2 className="text-[1.75rem] leading-none font-bold tracking-[-0.05em] md:text-[4rem]">
           Everything your event needs.
           <br />
           Nothing you don&apos;t.
         </h2>
-        <div className="flex max-w-[340px] flex-col items-center gap-4 lg:max-w-[411px] lg:items-end">
+        <div className="flex max-w-[21.25rem] flex-col items-center gap-4 lg:max-w-[25.6875rem] lg:items-end">
           <p className="text-base leading-none md:text-2xl md:leading-none">
             From your first ticket sale to the final check-in, Convia gives you the tools to run your event with confidence.
           </p>
-          <Link href="/organizers" className="rounded-full bg-white px-6 py-2.5 text-xs font-medium text-black transition hover:bg-brand-800 hover:text-white md:px-10 md:py-4 md:text-base">
+          <Link href="/organizers" className="rounded-full bg-white px-6 py-2.5 text-xs font-medium text-black transition hover:bg-brand-800 hover:text-white md:flex md:h-12 md:items-center md:px-10 md:py-0 md:text-base">
             Explore
           </Link>
         </div>
       </div>
-      <ul className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <ul className="mt-12 grid grid-cols-2 gap-4 lg:mt-[6.9375rem] lg:grid-cols-4">
         {features.map(({ title, text, Icon }) => (
           <li key={title} className="flex flex-col gap-4 rounded-2xl bg-white p-4 text-black md:gap-6 md:p-6">
-            <Icon size={40} />
-            <h3 className="text-2xl leading-none font-bold tracking-[-0.05em] md:text-[40px]">{title}</h3>
+            <Icon size="2.5rem" />
+            <h3 className="text-2xl leading-none font-bold tracking-[-0.05em] md:text-[2.5rem]">{title}</h3>
             <p className="text-base leading-none tracking-tight md:text-2xl md:leading-none">{text}</p>
           </li>
         ))}
       </ul>
-      <h2 className="mx-auto mt-20 max-w-[260px] text-center text-[32px] leading-none font-medium tracking-[-0.05em] md:mt-36 md:max-w-none md:text-[64px]">
+      <h2 className="mx-auto mt-20 max-w-[16.25rem] text-center text-[2rem] leading-none font-medium tracking-[-0.05em] md:mt-36 md:max-w-none md:text-[4rem] lg:mt-20">
         Your entire event. <strong className="font-bold">One workspace.</strong>
       </h2>
-      <div className="relative mx-auto mt-10 w-[76%] max-w-[1100px] md:mt-20">
+      <div className="relative mx-auto mt-10 w-[76%] max-w-[68.75rem] md:mt-20 lg:w-full">
         <Image
           src="/landing/dashboard.webp"
           alt="The Convia organizer dashboard showing tickets sold, revenue and recent orders"
           width={1265}
           height={818}
-          sizes="(min-width: 1440px) 1100px, 76vw"
+          sizes="64vw"
           className="h-auto w-full [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
         />
         {chips.map((chip) => (

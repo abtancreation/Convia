@@ -14,7 +14,7 @@ import type { ConviaEvent } from "@/types";
 export function ExpandingEvents({ events }: { events: ConviaEvent[] }) {
   const [active, setActive] = useState(0);
   return (
-    <ul className="flex gap-[14px]">
+    <ul className="flex gap-[0.875rem]">
       {events.map((event, index) => (
         <li
           key={event.slug}
@@ -49,9 +49,9 @@ function Card({ event, open }: { event: ConviaEvent; open: boolean }) {
   }, []);
 
   return (
-    <article ref={ref} className={`ticket-mask @container flex h-[480px] flex-col px-9 pt-11 pb-10 text-black ${theme.tint}`}>
+    <article ref={ref} className={`ticket-mask @container flex h-[31.25rem] flex-col px-9 pt-11 pb-10 text-black ${theme.tint}`}>
       <div
-        className={`relative shrink-0 overflow-hidden rounded-t-[22px] transition-[height] duration-700 ease-out motion-reduce:transition-none ${open ? "h-[260px] rounded-b-[14px]" : "h-[188px]"}`}
+        className={`relative shrink-0 overflow-hidden rounded-t-[1.375rem] transition-[height] duration-700 ease-out motion-reduce:transition-none ${open ? "h-[16.25rem] rounded-b-[0.875rem]" : "h-[11.75rem]"}`}
       >
         {event.poster && <Image src={event.poster} alt="" fill sizes="300px" className="object-cover" />}
         {event.banner && (
@@ -64,30 +64,30 @@ function Card({ event, open }: { event: ConviaEvent; open: boolean }) {
           />
         )}
       </div>
-      <div className="mt-2 grid min-h-0 flex-1 content-between gap-x-4 gap-y-1 [grid-template-areas:'title'_'place'_'price'_'date'_'button'] @[370px]:mt-4 @[370px]:grid-cols-2 @[370px]:[grid-template-areas:'title_price'_'title_date'_'place_button']">
-        <h3 className="line-clamp-2 text-lg leading-[1.2] font-bold tracking-tight [grid-area:title] @[370px]:line-clamp-3 @[370px]:text-[22px]">
+      <div className="mt-2 grid min-h-0 flex-1 content-between gap-x-4 gap-y-1 [grid-template-areas:'title'_'place'_'price'_'date'_'button'] @[23.125rem]:mt-4 @[23.125rem]:grid-cols-2 @[23.125rem]:[grid-template-areas:'title_price'_'title_date'_'place_button']">
+        <h3 className="line-clamp-2 text-lg leading-[1.2] font-bold tracking-tight [grid-area:title] @[23.125rem]:line-clamp-3 @[23.125rem]:text-[1.375rem]">
           {event.title}
         </h3>
         <p className={`flex min-w-0 items-center gap-1 self-end text-xs [grid-area:place] ${theme.meta}`}>
-          <Location size={14} className="shrink-0" />
+          <Location size="0.875rem" className="shrink-0" />
           <span className="truncate">{event.venue}.</span>
         </p>
         <p className="flex items-center gap-1.5 [grid-area:price]">
           <span className={`flex size-7 shrink-0 items-center justify-center rounded-full ${theme.icon}`}>
-            <Ticket size={15} />
+            <Ticket size="0.9375rem" />
           </span>
-          <span className="text-[22px] leading-none font-extrabold whitespace-nowrap">
+          <span className="text-[1.375rem] leading-none font-extrabold whitespace-nowrap">
             {formatNaira(from)}
-            {from > 0 && <span className={`text-[10px] font-normal ${theme.meta}`}>/Starting Price</span>}
+            {from > 0 && <span className={`text-[max(0.625rem,11px)] font-normal ${theme.meta}`}>/Starting Price</span>}
           </span>
         </p>
         <p className={`flex flex-wrap content-start gap-x-2 gap-y-0.5 text-xs [grid-area:date] ${theme.meta}`}>
           <span className="flex items-center gap-1">
-            <Calendar size={14} />
+            <Calendar size="0.875rem" />
             {formatCardDate(event.startsAt)}.
           </span>
           <span className="flex items-center gap-1">
-            <Clock size={14} />
+            <Clock size="0.875rem" />
             {formatCardTime(event.startsAt)}
             {event.endLabel && ` - ${event.endLabel}`}
           </span>

@@ -23,9 +23,24 @@
   --color-ink: #545454;
   --color-surface: #171717;
 
+  /* Small text keeps a readable floor when the page scales down. */
+  --text-xs: max(0.75rem, 11px);
+  --text-sm: max(0.875rem, 12px);
+
   /* Manrope stands in until the licensed fonts (Ganky, Satoshi) are added. */
   --font-sans: "Manrope Variable", system-ui, sans-serif;
   --font-display: "Manrope Variable", system-ui, sans-serif;
+}
+
+/*
+ * From desktop up, the page scales with the window the way the 1728px design
+ * frame does, so margins, type and spacing keep their proportions. All sizes are
+ * in rem for this reason. Very wide, short screens are limited by their height.
+ */
+@media (min-width: 1024px) {
+  html {
+    font-size: max(11px, min(calc(100vw / 108), calc(100vh / 50)));
+  }
 }
 
 body {
@@ -56,9 +71,9 @@ body {
 /* Violet, pink and purple glows behind the end of the home page. */
 .footer-glow {
   background:
-    radial-gradient(720px 620px at 50% 510px, rgb(146 103 244 / 0.28), transparent 100%),
-    radial-gradient(60% 720px at 7% 100%, rgb(255 147 240 / 0.45), transparent 100%),
-    radial-gradient(60% 700px at 79% 100%, rgb(90 40 153 / 0.65), transparent 100%);
+    radial-gradient(45rem 38.75rem at 50% 31.875rem, rgb(146 103 244 / 0.28), transparent 100%),
+    radial-gradient(60% 45rem at 7% 100%, rgb(255 147 240 / 0.45), transparent 100%),
+    radial-gradient(60% 43.75rem at 79% 100%, rgb(90 40 153 / 0.65), transparent 100%);
 }
 
 .cta-glow-pricing {

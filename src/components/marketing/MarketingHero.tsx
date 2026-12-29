@@ -21,15 +21,15 @@ const floating = [
 
 export function MarketingHero({ title, art, artWidth, text, counters = false }: Props) {
   return (
-    <section className="relative mx-auto flex w-full max-w-[1728px] flex-col overflow-clip px-6 pt-12 lg:min-h-[min(54vw,930px)] lg:flex-row lg:px-20 lg:pt-24">
-      <div className="relative z-10 w-full max-w-[652px] lg:w-1/2 lg:pl-[4vw] 2xl:pl-[120px]">
-        <h1>
+    <section className="relative mx-auto flex w-full max-w-[108rem] flex-col overflow-clip px-6 pt-12 lg:min-h-[min(54vw,58.125rem)] lg:flex-row lg:px-20 lg:pt-[11.25rem]">
+      <div className="relative z-10 w-full max-w-[40.75rem] lg:w-1/2 lg:max-w-[48.25rem] lg:pl-[7.5rem]">
+        <h1 className="lg:h-[12rem]">
           <span className="sr-only">{title}</span>
           {/* The headline is artwork from the design until the Ganky font is licensed for the web. */}
           <Image src={art} alt="" width={artWidth} height={198} preload className="h-auto w-full" style={{ maxWidth: artWidth }} />
         </h1>
-        <p className="mt-6 text-base font-light md:text-2xl md:leading-tight">{text}</p>
-        <div className="mt-8 flex flex-wrap gap-3 md:mt-10">
+        <p className="mt-6 text-base font-light md:text-2xl md:leading-tight lg:min-h-[4.5rem] lg:w-[45.5rem] lg:leading-none">{text}</p>
+        <div className="mt-8 flex flex-wrap gap-3 md:mt-10 lg:gap-4">
           <Link href={contactHref} className="flex h-12 items-center rounded-full border border-white/20 px-6 text-sm transition hover:bg-white/10 md:text-base">
             Talk to Our Events Team
           </Link>
@@ -44,7 +44,7 @@ export function MarketingHero({ title, art, artWidth, text, counters = false }: 
           </div>
         )}
       </div>
-      <div className="relative mx-auto mt-10 aspect-[928/900] w-full max-w-[928px] lg:absolute lg:top-0 lg:right-0 lg:mt-0 lg:w-[54%]">
+      <div className="relative mx-auto mt-10 aspect-[928/900] w-full max-w-[58rem] lg:absolute lg:top-0 lg:right-0 lg:mt-0 lg:w-[54%]">
         <Image
           src="/pages/hero-ticket.webp"
           alt="An event ticket for Singles Hangout by Abtan Creation"

@@ -10,7 +10,7 @@ export function LegalPage({ title, clauses }: { title: string; clauses: [string,
           <p className="text-sm font-medium text-yellow">Draft — needs legal review before launch</p>
         </div>
       </header>
-      <section className="min-h-[60vh] rounded-t-[32px] bg-panel px-6 py-10 text-black md:px-24 md:py-16">
+      <section className="min-h-[60vh] rounded-t-[2rem] bg-panel px-6 py-10 text-black md:px-24 md:py-16">
         <ol className="flex max-w-3xl list-decimal flex-col gap-7 pl-5 text-lg font-bold">
           {clauses.map(([heading, body]) => (
             <li key={heading}>

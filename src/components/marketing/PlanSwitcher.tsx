@@ -31,7 +31,7 @@ export function PlanSwitcher({ children }: { children: ReactNode }) {
       {view === "platform" ? (
         children
       ) : (
-        <div className="mx-auto mt-16 max-w-[640px] rounded-3xl bg-[#1e1e1e] p-8 text-center md:mt-20 md:p-12">
+        <div className="mx-auto mt-16 max-w-[40rem] rounded-3xl bg-[#1e1e1e] p-8 text-center md:mt-20 md:p-12">
           <h2 className="text-3xl font-bold tracking-[-0.05em] md:text-5xl">Managed Events</h2>
           <p className="mt-4 text-base font-light md:text-xl">
             For organizations that want Convia to take a more hands-on role in delivering the event.

@@ -44,16 +44,16 @@ const plans = [
 export default function PricingPage() {
   return (
     <MarketingPage wash="wash-pricing">
-      <section className="flex flex-col items-center px-6 pt-14 pb-16 text-center lg:pt-28 lg:pb-24">
-        <h1 className="w-full max-w-[838px]">
+      <section className="flex flex-col items-center px-6 pt-14 pb-16 text-center lg:pt-28 lg:pb-[7.5rem]">
+        <h1 className="w-full max-w-[52.375rem]">
           <span className="sr-only">Choose how you want to run your event.</span>
           {/* The headline is artwork from the design until the Ganky font is licensed for the web. */}
           <Image src="/pages/title-pricing.svg" alt="" width={831} height={134} preload className="h-auto w-full" />
         </h1>
-        <p className="mt-6 max-w-[652px] text-base font-light md:text-2xl md:leading-tight">
+        <p className="mt-6 max-w-[40.75rem] text-base font-light md:text-2xl md:leading-tight lg:max-w-[58rem] lg:leading-none">
           Start with the tools you need to create, sell and manage your event. Need more hands-on support? Our events team can help take it further.
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="mt-8 flex flex-wrap justify-center gap-3 lg:mt-10 lg:gap-4">
           <Link href={contactHref} className="flex h-12 items-center rounded-full border border-white/20 px-6 text-sm transition hover:bg-white/10 md:text-base">
             Talk to Our Events Team
           </Link>
@@ -65,18 +65,18 @@ export default function PricingPage() {
 
       <PlanSwitcher>
         <SectionTitle className="mt-16 px-6 md:mt-20">Organizer Platform Pricing</SectionTitle>
-        <ul className="mx-auto mt-10 grid w-full max-w-[1376px] gap-6 px-6 md:mt-16 lg:grid-cols-3">
+        <ul className="mx-auto mt-10 grid w-full max-w-[86rem] gap-6 px-6 md:mt-16 lg:mt-20 lg:grid-cols-3">
           {plans.map((plan) => (
-            <li key={plan.name} className="flex flex-col rounded-3xl bg-[#1e1e1e] p-8 lg:p-6 xl:p-10">
-              <p className="font-display text-6xl leading-none tracking-[-0.04em] xl:text-7xl">
+            <li key={plan.name} className="flex flex-col rounded-3xl bg-[#1e1e1e] p-8 lg:p-10">
+              <p className="font-display text-6xl leading-none tracking-[-0.04em] lg:text-7xl">
                 {plan.price}
                 {plan.period && <span className="ml-2 text-base font-light tracking-normal">{plan.period}</span>}
               </p>
-              <h3 className="mt-6 font-display text-5xl leading-none tracking-tight xl:text-6xl">{plan.name}</h3>
-              <p className="mt-4 text-lg font-light xl:text-2xl">{plan.tagline}</p>
-              <p className="mt-8 text-lg leading-tight font-semibold xl:text-xl">{plan.intro}</p>
-              <p className="mt-4 text-lg font-semibold xl:text-xl">{plan.lead}</p>
-              <ul className="mt-3 mb-10 list-disc space-y-1 pl-5 text-base font-light xl:text-xl">
+              <h3 className="mt-6 font-display text-5xl leading-none tracking-tight lg:text-6xl">{plan.name}</h3>
+              <p className="mt-4 text-lg font-light lg:text-2xl">{plan.tagline}</p>
+              <p className="mt-8 text-lg leading-tight font-semibold lg:text-xl">{plan.intro}</p>
+              <p className="mt-4 text-lg font-semibold lg:text-xl">{plan.lead}</p>
+              <ul className="mt-3 mb-10 list-disc space-y-1 pl-5 text-base font-light lg:text-xl">
                 {plan.features.map((feature) => (
                   <li key={feature}>{feature}</li>
                 ))}
@@ -90,11 +90,12 @@ export default function PricingPage() {
       </PlanSwitcher>
 
       <div className="relative">
-        <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-0 md:top-[-200px] right-0 h-auto w-1/2 max-w-[875px]" />
-        <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-0 md:top-[-200px] left-0 h-auto w-1/2 max-w-[875px] -scale-x-100" />
-        <div className="pt-16 md:pt-48">
+        <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-0 md:top-[-12.5rem] right-0 h-auto w-1/2 max-w-[54.6875rem]" />
+        <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-0 md:top-[-12.5rem] left-0 h-auto w-1/2 max-w-[54.6875rem] -scale-x-100" />
+        <div className="pt-16 md:pt-48 lg:pt-0">
           <ClosingCta
             tone="pricing"
+            className="lg:pt-[29.1875rem] lg:pb-[5.1875rem]"
             title="Whatever you're planning, there's a way to start."
             text="Create your event yourself with Convia or talk to our team about bringing your next experience to life."
             actions={[

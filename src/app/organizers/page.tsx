@@ -86,11 +86,11 @@ const benefits = [
 
 function IconCards({ cards, columns, tall = false }: { cards: Card[]; columns: string; tall?: boolean }) {
   return (
-    <ul className={`mt-10 grid gap-3 md:mt-16 md:gap-4 ${columns}`}>
+    <ul className={`mt-10 grid gap-3 md:mt-16 md:gap-4 lg:mt-20 ${columns}`}>
       {cards.map(({ title, text, Icon }, position) => (
-        <li key={title} className={`flex flex-col gap-4 rounded-2xl border border-white/10 bg-black/40 p-5 md:p-6 ${tall ? "lg:min-h-[500px] lg:justify-center" : ""}`}>
-          <Icon size={64} color={colours[position]} className="size-12 md:size-16" />
-          <h3 className={`text-xl leading-tight font-medium md:text-[32px] ${tall ? "uppercase" : ""}`}>{title}</h3>
+        <li key={title} className={`flex flex-col gap-4 rounded-2xl border border-white/10 bg-black/40 p-5 md:p-6 ${tall ? "lg:min-h-[31.25rem] lg:justify-center" : ""}`}>
+          <Icon size="4rem" color={colours[position]} className="size-12 md:size-16" />
+          <h3 className={`text-xl leading-tight font-medium md:text-[2rem] ${tall ? "uppercase" : ""}`}>{title}</h3>
           <p className="text-sm leading-snug font-light md:text-xl">{text}</p>
         </li>
       ))}
@@ -108,23 +108,23 @@ export default function ForOrganizersPage() {
         text="Create events, sell tickets, manage attendees, track performance and keep your team in sync — all from one place."
       />
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 lg:pt-[7.75rem]">
         <SectionTitle>Events are complicated enough. Your tools shouldn&apos;t be.</SectionTitle>
         <IconCards cards={problems} columns="grid-cols-2 lg:grid-cols-4" />
-        <p className="mt-10 text-center text-2xl font-light text-white/60 md:text-[40px]">Convia brings it all together.</p>
+        <p className="mt-10 text-center text-2xl font-light text-white/60 md:text-[2.5rem]">Convia brings it all together.</p>
       </section>
 
       <FeatureRail title="One workspace. Every part of your event." items={workspace} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" />
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32">
         <SectionTitle>From idea to published event in minutes.</SectionTitle>
         <IconCards cards={publishing} columns="grid-cols-2 lg:grid-cols-5" tall />
       </section>
 
-      <section className="mx-auto grid w-full max-w-[1376px] items-center gap-12 px-6 pt-20 md:pt-32 lg:grid-cols-2">
+      <section className="mx-auto grid w-full max-w-[86rem] items-center gap-12 px-6 pt-20 md:pt-32 lg:grid-cols-2 lg:pt-[7.5rem]">
         <div>
-          <h2 className="font-display text-5xl leading-[0.95] font-medium tracking-tight md:text-[80px]">Turn interest into attendance.</h2>
-          <p className="mt-6 max-w-[560px] text-base font-light md:text-xl">
+          <h2 className="font-display text-5xl leading-[0.95] font-medium tracking-tight md:text-[5rem]">Turn interest into attendance.</h2>
+          <p className="mt-6 max-w-[35rem] text-base font-light md:text-xl">
             Create ticket types, set pricing and quantities, manage sales and give attendees a seamless path from discovery to checkout.
           </p>
           <p className="mt-6 text-lg font-semibold md:text-2xl">Feature list:</p>
@@ -134,25 +134,25 @@ export default function ForOrganizersPage() {
             ))}
           </ul>
         </div>
-        <div className="relative mx-auto aspect-[630/500] w-full max-w-[630px]">
+        <div className="relative mx-auto aspect-[630/500] w-full max-w-[39.375rem]">
           <Image src="/pages/metric-vip.webp" alt="VIP tickets: 180 of 300 sold" width={755} height={303} className="absolute top-0 left-0 h-auto w-[80%]" />
           <Image src="/pages/metric-attendees.webp" alt="896 attendees" width={438} height={397} className="absolute top-[20%] left-[20%] h-auto w-[46%]" />
           <Image src="/pages/metric-vvip.webp" alt="VVIP tickets: 64 of 100 sold" width={748} height={242} className="absolute right-0 bottom-[2%] h-auto w-[79%]" />
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[7.5rem]">
         <SectionTitle>Great events start before event day.</SectionTitle>
-        <ol className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-10 text-sm font-light uppercase md:mt-20 md:text-2xl lg:flex-nowrap lg:justify-between">
+        <ol className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-10 text-sm font-light uppercase md:mt-20 md:text-2xl lg:mt-[4.1875rem] lg:flex-nowrap lg:justify-between">
           {journey.map((stop, position) => (
             <li key={stop} className={`whitespace-nowrap ${position % 2 ? "lg:mt-16" : ""}`}>{stop}</li>
           ))}
         </ol>
       </section>
 
-      <FeatureRail title="Your Team, Your Rules" items={roles} art="/pages/art-team.webp" artAlt="An event team posing together" mirrored />
+      <FeatureRail title="Your Team, Your Rules" items={roles} art="/pages/art-team.webp" artAlt="An event team posing together" mirrored spacious className="lg:pt-32" />
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32">
         <SectionTitle>
           When the doors open,
           <br />
@@ -161,8 +161,8 @@ export default function ForOrganizersPage() {
         <ul className="mt-10 grid gap-10 text-center md:mt-20 md:grid-cols-3">
           {door.map((stat) => (
             <li key={stat.tags[0]} className="flex flex-col items-center">
-              <p className="font-display text-7xl leading-none xl:text-9xl">{stat.value}</p>
-              <p className="text-2xl font-light md:text-[40px]">{stat.label}</p>
+              <p className="font-display text-7xl leading-none lg:text-9xl">{stat.value}</p>
+              <p className="text-2xl font-light md:text-[2.5rem]">{stat.label}</p>
               <ul className="mt-4 flex flex-wrap justify-center gap-2">
                 {stat.tags.map((tag) => (
                   <li key={tag} className="rounded-full bg-white/10 px-4 py-2 text-xs md:text-base">{tag}</li>
@@ -173,30 +173,30 @@ export default function ForOrganizersPage() {
         </ul>
       </section>
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-40">
         <SectionTitle>Your event, at a glance.</SectionTitle>
         <Image
           src="/pages/art-glance.webp"
           alt="A sample event ticket with its conversion, attendance, tickets sold and revenue figures"
           width={960}
           height={356}
-          sizes="(min-width: 1008px) 960px, 100vw"
-          className="mx-auto mt-10 h-auto w-full max-w-[960px] md:mt-16"
+          sizes="(min-width: 1024px) 56vw, 100vw"
+          className="mx-auto mt-10 h-auto w-full max-w-[60rem] md:mt-16 lg:mt-20"
         />
       </section>
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
-        <SectionTitle className="max-w-[900px]">Whether you&apos;re organizing your first event or your fiftieth.</SectionTitle>
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[7.5rem]">
+        <SectionTitle className="max-w-[56.25rem]">Whether you&apos;re organizing your first event or your fiftieth.</SectionTitle>
         <IconCards cards={audiences} columns="grid-cols-2 lg:grid-cols-4" />
       </section>
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[12.9375rem]">
         <SectionTitle>Less admin. More event.</SectionTitle>
         <ul className="mt-10 grid items-start gap-4 md:mt-20 md:grid-cols-2 lg:grid-cols-4">
           {benefits.map((benefit) => (
-            <li key={benefit.title} className={`${benefit.style} rounded-3xl p-6 text-black lg:min-h-[260px]`}>
-              <h3 className={`${benefit.heading} font-display text-5xl leading-[0.95] tracking-tight lg:text-4xl xl:text-5xl`}>{benefit.title}</h3>
-              <p className="mt-4 text-lg leading-tight font-light xl:text-2xl xl:leading-tight">{benefit.text}</p>
+            <li key={benefit.title} className={`${benefit.style} rounded-3xl p-6 text-black lg:min-h-[16.25rem]`}>
+              <h3 className={`${benefit.heading} font-display text-5xl leading-[0.95] tracking-tight lg:text-5xl`}>{benefit.title}</h3>
+              <p className="mt-4 text-lg leading-tight font-light lg:text-2xl lg:leading-tight">{benefit.text}</p>
             </li>
           ))}
         </ul>
@@ -204,6 +204,7 @@ export default function ForOrganizersPage() {
 
       <ClosingCta
         tone="warm"
+        className="lg:pt-[12.9375rem] lg:pb-[5.1875rem]"
         title="Ready to create your next event?"
         text="Build it with Convia and give your audience an experience worth showing up for."
         actions={[

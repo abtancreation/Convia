@@ -25,8 +25,8 @@ export function TicketCard({ event, stacked = false }: { event: ConviaEvent; sta
         <div className="relative aspect-[234/190] w-full shrink-0 overflow-hidden rounded-t-[6.7cqw] bg-gradient-to-br from-brand to-yellow">
           {event.poster && <Image src={event.poster} alt="" fill sizes="280px" className="object-cover" />}
         </div>
-        <h3 className="mt-[1.5cqw] line-clamp-2 text-[max(14px,6.2cqw)] leading-[1.2] font-bold tracking-tight">{event.title}</h3>
-        <p className={`mt-[3cqw] flex items-center gap-1 text-[max(11px,3.4cqw)] ${theme.meta}`}>
+        <h3 className="mt-[1.5cqw] line-clamp-2 text-[max(0.875rem,6.2cqw)] leading-[1.2] font-bold tracking-tight">{event.title}</h3>
+        <p className={`mt-[3cqw] flex items-center gap-1 text-[max(0.6875rem,3.4cqw)] ${theme.meta}`}>
           <Location size="1.3em" className="shrink-0" />
           <span className="truncate">{event.venue}.</span>
         </p>
@@ -34,12 +34,12 @@ export function TicketCard({ event, stacked = false }: { event: ConviaEvent; sta
           <span className={`flex size-[7.8cqw] shrink-0 items-center justify-center rounded-full ${theme.icon}`}>
             <Ticket size="55%" />
           </span>
-          <span className="text-[max(17px,6.9cqw)] leading-none font-extrabold">
+          <span className="text-[max(1.0625rem,6.9cqw)] leading-none font-extrabold">
             {formatNaira(from)}
-            {from > 0 && <span className={`text-[max(9px,2.3cqw)] font-normal ${theme.meta}`}>/Starting Price</span>}
+            {from > 0 && <span className={`text-[max(0.5625rem,2.3cqw)] font-normal ${theme.meta}`}>/Starting Price</span>}
           </span>
         </p>
-        <p className={`mt-[3cqw] flex flex-wrap gap-x-[2cqw] text-[max(11px,3.4cqw)] ${theme.meta}`}>
+        <p className={`mt-[3cqw] flex flex-wrap gap-x-[2cqw] text-[max(0.6875rem,3.4cqw)] ${theme.meta}`}>
           <span className="flex items-center gap-1">
             <Calendar size="1.3em" />
             {formatCardDate(event.startsAt)}.
@@ -53,7 +53,7 @@ export function TicketCard({ event, stacked = false }: { event: ConviaEvent; sta
         <Link
           href={`/events/${event.slug}`}
           aria-label={`View details for ${event.title}`}
-          className={`mt-auto flex min-h-8 items-center justify-center rounded-full py-[3cqw] text-[max(11px,3.4cqw)] font-medium transition hover:bg-brand-800 hover:text-white ${theme.button}`}
+          className={`mt-auto flex min-h-8 items-center justify-center rounded-full py-[3cqw] text-[max(0.6875rem,3.4cqw)] font-medium transition hover:bg-brand-800 hover:text-white ${theme.button}`}
         >
           View Event Details
         </Link>

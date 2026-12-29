@@ -81,19 +81,19 @@ export default function EventSolutionsPage() {
         counters
       />
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 lg:pt-[7.75rem]">
         <SectionTitle>Choose how you want to run your event.</SectionTitle>
         <ul className="mt-10 grid gap-6 md:mt-20 lg:grid-cols-3">
           {ways.map((way) => (
-            <li key={way.title[0]} className={`${way.style} rounded-3xl p-8 text-black xl:p-10`}>
-              <h3 className={`${way.heading} font-display text-5xl leading-[0.95] tracking-tight lg:text-4xl xl:text-6xl`}>
+            <li key={way.title[0]} className={`${way.style} rounded-3xl p-8 text-black lg:p-10`}>
+              <h3 className={`${way.heading} font-display text-5xl leading-[0.95] tracking-tight lg:text-6xl`}>
                 {way.title[0]}
                 <br />
                 {way.title[1]}
               </h3>
-              <p className="mt-6 text-lg leading-tight font-light xl:min-h-[5lh] xl:text-2xl xl:leading-tight">{way.text}</p>
-              <p className="mt-6 text-lg font-semibold xl:text-2xl">Includes:</p>
-              <ul className="mt-1 list-disc pl-6 text-base font-light xl:text-2xl xl:leading-tight">
+              <p className="mt-6 text-lg leading-tight font-light lg:min-h-[5lh] lg:text-2xl lg:leading-tight">{way.text}</p>
+              <p className="mt-6 text-lg font-semibold lg:text-2xl">Includes:</p>
+              <ul className="mt-1 list-disc pl-6 text-base font-light lg:text-2xl lg:leading-tight">
                 {way.includes.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -105,49 +105,49 @@ export default function EventSolutionsPage() {
 
       <Moments />
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-28">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-28 lg:pt-[7.5rem]">
         <SectionTitle>
           Technology when you need it.
           <br />
           People when you need us.
         </SectionTitle>
-        <p className="mx-auto mt-6 max-w-[977px] text-center text-base font-light md:text-2xl md:leading-tight">
+        <p className="mx-auto mt-6 max-w-[61.0625rem] text-center text-base font-light md:text-2xl md:leading-tight">
           Convia combines powerful event technology with human support, giving you the flexibility to manage your event independently or work directly with our team.
         </p>
-        <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-10">
+        <div className="mt-12 grid gap-12 lg:mt-20 lg:grid-cols-2 lg:gap-10">
           {panels.map((panel) => (
             <article key={panel.name} className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <div className="flex flex-col items-start">
-                <h3 className="font-display text-6xl leading-none tracking-tight xl:text-8xl">{panel.name}</h3>
-                <p className="mt-5 text-lg font-semibold xl:text-2xl">{panel.lead}</p>
-                <ul className="mt-2 mb-8 list-disc pl-6 text-base font-light xl:text-2xl xl:leading-tight">
+                <h3 className="font-display text-6xl leading-none tracking-tight lg:text-8xl">{panel.name}</h3>
+                <p className="mt-5 text-lg font-semibold lg:text-2xl">{panel.lead}</p>
+                <ul className="mt-2 mb-8 list-disc pl-6 text-base font-light lg:text-2xl lg:leading-tight">
                   {panel.items.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-                <Link href={panel.action.href} className="mt-auto rounded-full bg-white px-10 py-4 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white xl:px-16 xl:text-xl">
+                <Link href={panel.action.href} className="mt-auto rounded-full bg-white px-10 py-4 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white lg:px-16 lg:text-xl">
                   {panel.action.label}
                 </Link>
               </div>
-              <Image src={`/pages/${panel.photo}.webp`} alt={panel.alt} width={301} height={407} className="h-[407px] w-full rounded-3xl object-cover sm:w-[45%] sm:max-w-[301px] sm:self-center" />
+              <Image src={`/pages/${panel.photo}.webp`} alt={panel.alt} width={301} height={407} className="h-[25.4375rem] w-full rounded-3xl object-cover sm:w-[45%] sm:max-w-[18.8125rem] sm:self-center" />
             </article>
           ))}
         </div>
       </section>
 
-      <FeatureRail title="From idea to event day." items={steps} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" numbered />
+      <FeatureRail title="From idea to event day." items={steps} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" numbered spacious />
 
-      <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
+      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[7.5rem]">
         <SectionTitle>
           Your entire event. <span className="whitespace-nowrap">One workspace.</span>
         </SectionTitle>
-        <div className="relative mx-auto mt-10 w-[92%] max-w-[1100px] md:mt-20">
+        <div className="relative mx-auto mt-10 w-[92%] max-w-[68.75rem] md:mt-20">
           <Image
             src="/landing/dashboard.webp"
             alt="The Convia organizer dashboard showing tickets sold, revenue and recent orders"
             width={1265}
             height={818}
-            sizes="(min-width: 1200px) 1100px, 92vw"
+            sizes="(min-width: 1024px) 64vw, 92vw"
             className="h-auto w-full [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
           />
           {labels.map(({ text, Icon, place }) => (
@@ -161,6 +161,7 @@ export default function EventSolutionsPage() {
 
       <ClosingCta
         tone="warm"
+        className="lg:pt-[13.875rem]"
         title="Tell us what you're planning. We'll help make it happen."
         text="Whether you're organizing a conference for 500 people or a festival for thousands, our team can help you build and deliver the experience."
         actions={[

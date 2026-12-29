@@ -8,7 +8,7 @@ export function MarketingPage({ wash, children }: { wash: string; children: Reac
   return (
     <div className="relative overflow-x-clip">
       <ScrollNavbar />
-      <div aria-hidden className={`${wash} pointer-events-none absolute inset-x-0 top-0 h-[1100px] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]`} />
+      <div aria-hidden className={`${wash} pointer-events-none absolute inset-x-0 top-0 h-[68.75rem] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]`} />
       <LandingHeader />
       <main className="relative">{children}</main>
       <LandingFooter />

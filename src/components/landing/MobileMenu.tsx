@@ -11,7 +11,7 @@ export function MobileMenu() {
         aria-label="Menu"
         className="flex size-10 cursor-pointer list-none items-center justify-center rounded-xl bg-white/15 [&::-webkit-details-marker]:hidden"
       >
-        <HamburgerMenu size={22} />
+        <HamburgerMenu size="1.375rem" />
       </summary>
       <nav aria-label="Menu" className="absolute inset-x-4 top-full mt-3 flex flex-col rounded-3xl bg-surface p-3 text-base">
         {[...navLinks, { href: "/login", label: "Login" }, { href: "/signup", label: "Create an Event" }].map((link) => (

@@ -13,7 +13,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   return (
     <MarketingPage wash="wash-explore">
       <ExploreEvents key={category} events={events} featured={featured} now={now} category={typeof category === "string" ? category : ""} />
-      <ClosingCta />
+      <ClosingCta className="lg:pt-40" />
     </MarketingPage>
   );
 }

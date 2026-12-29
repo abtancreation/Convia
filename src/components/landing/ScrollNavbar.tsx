@@ -22,7 +22,7 @@ export function ScrollNavbar() {
     >
       <div className="relative flex w-full items-center justify-between gap-6 rounded-full border border-white/20 bg-[rgb(62_62_62/0.78)] py-2 pr-2 pl-5 backdrop-blur-xl lg:w-auto lg:justify-start lg:px-6 lg:py-4">
         <Link href="/" className="shrink-0">
-          <Image src="/landing/logo.svg" alt="Convia" width={241} height={71} className="h-auto w-[104px] lg:w-[163px]" />
+          <Image src="/landing/logo.svg" alt="Convia" width={241} height={71} className="h-auto w-[6.5rem] lg:w-[10.1875rem]" />
         </Link>
         <nav aria-label="Sections" className="hidden gap-4 text-lg leading-none font-light whitespace-nowrap lg:flex">
   <NavLinks />

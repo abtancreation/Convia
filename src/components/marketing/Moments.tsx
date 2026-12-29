@@ -25,7 +25,7 @@ export function Moments() {
     <section aria-label="Kinds of events" className="relative mt-20 bg-black md:mt-32">
       <div ref={ref} className="motion-reduce:!h-auto" style={{ height: `${100 + (moments.length - 1) * 70}svh` }}>
         <div className="sticky top-0 flex h-svh flex-col overflow-clip pt-20 pb-2 lg:pt-32 motion-reduce:static motion-reduce:h-auto">
-          <h2 className="relative z-10 mx-auto w-full max-w-[1376px] px-6 text-[clamp(24px,min(6.5svh,8vw),64px)] leading-none font-light text-white/60">
+          <h2 className="relative z-10 mx-auto w-full max-w-[86rem] px-6 text-[clamp(1.5rem,min(6.5svh,8vw),4rem)] leading-none font-light text-white/60">
             <span className="block max-w-[14em]">Built for the moments that bring people together.</span>
           </h2>
           <div className="relative mt-4 min-h-0 flex-1">
@@ -33,7 +33,7 @@ export function Moments() {
               const shown = still || position <= index;
               const active = still || position === index;
               return (
-                <article key={moment.photo} inert={!active} className="absolute inset-0 flex flex-col md:block motion-reduce:relative motion-reduce:h-[640px]">
+                <article key={moment.photo} inert={!active} className="absolute inset-0 flex flex-col md:block motion-reduce:relative motion-reduce:h-[40rem]">
                   <div className={`relative h-[38%] w-full shrink-0 overflow-clip transition-opacity duration-700 ease-out md:absolute md:inset-y-0 md:right-0 md:h-full md:w-[55%] ${shown ? "opacity-100" : "opacity-0"}`}>
                     <Image
                       src={`/pages/photo-${moment.photo}.webp`}
@@ -46,16 +46,16 @@ export function Moments() {
                   </div>
                   {/* The old words leave before the new ones arrive, so they never overlap. */}
                   <div
-                    className={`relative mx-auto flex min-h-0 w-full max-w-[1376px] flex-1 flex-col items-start justify-center px-6 transition-[opacity,translate] ease-out md:h-full ${
+                    className={`relative mx-auto flex min-h-0 w-full max-w-[86rem] flex-1 flex-col items-start justify-center px-6 transition-[opacity,translate] ease-out md:h-full ${
                       active ? "translate-y-0 opacity-100 delay-200 duration-500" : `opacity-0 duration-200 ${position < index ? "-translate-y-6" : "translate-y-6"}`
                     }`}
                   >
-                    <h3 className="font-display text-[clamp(36px,min(10svh,13.5vw),96px)] leading-[0.9] tracking-tight" style={{ color: moment.colour }}>
+                    <h3 className="font-display text-[clamp(2.25rem,min(10svh,13.5vw),6rem)] leading-[0.9] tracking-tight" style={{ color: moment.colour }}>
                       {moment.name[0]}
                       <br />
                       {moment.name[1]}
                     </h3>
-                    <p className="mt-3 max-w-[560px] text-base leading-tight font-light md:mt-4 md:text-[clamp(20px,4svh,36px)]">{moment.text}</p>
+                    <p className="mt-3 max-w-[35rem] text-base leading-tight font-light md:mt-4 md:text-[clamp(1.25rem,4svh,2.25rem)]">{moment.text}</p>
                     <Link href={moment.action.href} className="mt-4 rounded-full px-10 py-3 text-base font-medium transition hover:brightness-110 md:mt-8 md:px-16 md:py-5 md:text-xl" style={{ background: moment.colour, color: moment.ink }}>
                       {moment.action.label}
                     </Link>
@@ -64,7 +64,7 @@ export function Moments() {
               );
             })}
           </div>
-          <div className="mx-auto flex w-full max-w-[1376px] justify-center gap-1 px-6 py-2 md:justify-start motion-reduce:hidden">
+          <div className="mx-auto flex w-full max-w-[86rem] justify-center gap-1 px-6 py-2 md:justify-start motion-reduce:hidden">
             {moments.map((moment, position) => (
               <button key={moment.photo} type="button" aria-label={moment.name.join(" ")} aria-current={position === index ? "true" : undefined} onClick={() => goTo(position)} className="group flex h-6 cursor-pointer items-center px-1">
                 <span className="h-1.5 w-6 rounded-full bg-white/20 transition-all group-aria-[current=true]:w-12 group-aria-[current=true]:bg-white" />
