@@ -10,6 +10,7 @@ const links = [
 ];
 
 const legal = [
+  { href: "/find-ticket", label: "Find my ticket" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/refunds", label: "Refund policy" },

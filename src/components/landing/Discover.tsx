@@ -1,25 +1,9 @@
-import {
-  ArrowRight, BagHappy, Bitcoin, Briefcase, ColorSwatch, Cpu, Health, Microphone2, Monitor, Reserve, Speaker, Teacher, Weight,
-} from "iconsax-reactjs";
+import { ArrowRight } from "iconsax-reactjs";
 import Link from "next/link";
+import { categories } from "@/components/categories";
 import { TicketCard } from "@/components/TicketCard";
 import type { ConviaEvent } from "@/types";
 import { ExpandingEvents } from "./ExpandingEvents";
-
-const categories = [
-  { label: "Business", Icon: Briefcase, color: "#feebca" },
-  { label: "Music", Icon: Speaker, color: "#ff93f0" },
-  { label: "Technology", Icon: Monitor, color: "#aeec01" },
-  { label: "Sports", Icon: Weight, color: "#ffcf01" },
-  { label: "Arts", Icon: ColorSwatch, color: "#ff6f00" },
-  { label: "Education", Icon: Teacher, color: "#02ba5a" },
-  { label: "Lifestyle", Icon: BagHappy, color: "#9267f4" },
-  { label: "AI", Icon: Cpu, color: "#feebca" },
-  { label: "Wellness", Icon: Health, color: "#aeec01" },
-  { label: "Crypto", Icon: Bitcoin, color: "#ffcf01" },
-  { label: "Concerts", Icon: Microphone2, color: "#ffcf01" },
-  { label: "Food & Drink", Icon: Reserve, color: "#ff6f00" },
-];
 
 export function Discover({ events }: { events: ConviaEvent[] }) {
   return (
@@ -28,9 +12,9 @@ export function Discover({ events }: { events: ConviaEvent[] }) {
         Find something worth showing up for.
       </h2>
       <ul className="mt-6 grid grid-cols-2 gap-4 md:mt-10 lg:grid-cols-4 lg:gap-6">
-        {categories.map(({ label, Icon, color }) => (
+        {categories.map(({ label, value, Icon, color }) => (
           <li key={label}>
-            <Link href="/events" className="flex h-[147px] flex-col justify-between rounded-2xl border border-white/5 bg-white/[0.04] p-6 transition hover:bg-white/10">
+            <Link href={{ pathname: "/events", query: { category: value } }} className="flex h-[147px] flex-col justify-between rounded-2xl border border-white/5 bg-white/[0.04] p-6 transition hover:bg-white/10">
               <Icon size={32} color={color} />
               <span className="text-lg font-light text-line md:text-2xl">{label}</span>
             </Link>

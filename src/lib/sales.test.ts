@@ -10,6 +10,8 @@ const event: ConviaEvent = {
   subtitle: "",
   description: "",
   venue: "Lagos",
+  city: "Lagos",
+  categories: ["Music"],
   startsAt: "2027-08-22T18:00:00+01:00",
   salesEndAt: "2027-08-21T23:59:00+01:00",
   tiers: [{ id: "r", name: "Regular", price: 50000, remaining: 3 }],

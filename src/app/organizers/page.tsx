@@ -114,10 +114,7 @@ export default function ForOrganizersPage() {
         <p className="mt-10 text-center text-2xl font-light text-white/60 md:text-[40px]">Convia brings it all together.</p>
       </section>
 
-      <section className="pt-20 md:pt-28">
-        <SectionTitle className="px-6">One workspace. Every part of your event.</SectionTitle>
-        <FeatureRail items={workspace} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" />
-      </section>
+      <FeatureRail title="One workspace. Every part of your event." items={workspace} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" />
 
       <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
         <SectionTitle>From idea to published event in minutes.</SectionTitle>
@@ -153,10 +150,7 @@ export default function ForOrganizersPage() {
         </ol>
       </section>
 
-      <section className="pt-20 md:pt-32">
-        <SectionTitle className="px-6">Your Team, Your Rules</SectionTitle>
-        <FeatureRail items={roles} art="/pages/art-team.webp" artAlt="An event team posing together" mirrored />
-      </section>
+      <FeatureRail title="Your Team, Your Rules" items={roles} art="/pages/art-team.webp" artAlt="An event team posing together" mirrored />
 
       <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
         <SectionTitle>

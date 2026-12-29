@@ -1,0 +1,239 @@
+"use client";
+
+import { ArrowRight, Location, SearchNormal1 } from "iconsax-reactjs";
+import Image from "next/image";
+import { useState } from "react";
+import { categories, categoryTabs, cities } from "@/components/categories";
+import { TicketCard } from "@/components/TicketCard";
+import { filterEvents, isThisMonth, isUpcoming, noFilters, type EventFilters } from "@/lib/filterEvents";
+import type { ConviaEvent } from "@/types";
+import { EventRow } from "./EventRow";
+
+const PAGE = 6;
+
+const chip = "h-10 shrink-0 cursor-pointer rounded-full bg-black/20 px-6 text-[15px] text-[#a0a0a0] transition hover:bg-white/10";
+const select = "h-10 shrink-0 cursor-pointer rounded-full border border-white/10 bg-black/30 px-4 text-sm text-white";
+const heading = "text-center text-2xl font-bold tracking-[-0.04em] md:text-left md:text-[64px] md:leading-none";
+const allButton = "flex h-12 w-fit items-center gap-2 rounded-full bg-white px-8 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white md:h-14 md:text-base";
+
+const selects = [
+  { key: "date", label: "Date", options: [["week", "This week"], ["month", "This month"]] },
+  { key: "category", label: "Category", options: categoryTabs.map((name) => [name, name]) },
+  { key: "price", label: "Price", options: [["free", "Free"], ["paid", "Paid"]] },
+  { key: "type", label: "Event Type", options: [["in-person", "In person"], ["online", "Online"]] },
+] as const;
+
+type Props = {
+  events: ConviaEvent[];
+  featured: ConviaEvent[];
+  /** Passed from the server so both renders agree on which events are over. */
+  now: number;
+  category: string;
+};
+
+export function ExploreEvents({ events, featured, now, category }: Props) {
+  // Arriving from a category card shows every city, so nothing is hidden by surprise.
+  const [filters, setFilters] = useState<EventFilters>({ ...noFilters, city: category ? "" : "Lagos", category });
+  const [showAll, setShowAll] = useState(false);
+
+  const change = (next: Partial<EventFilters>) => {
+    setFilters((current) => ({ ...current, ...next }));
+    setShowAll(false);
+  };
+  const jump = () => document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
+  const showEverything = () => {
+    setFilters(noFilters);
+    setShowAll(true);
+    jump();
+  };
+
+  const results = filterEvents(events, filters, now);
+  const upcoming = filterEvents(events, noFilters, now);
+  const thisMonth = upcoming.filter((event) => isThisMonth(event, now));
+  const soon = (thisMonth.length ? thisMonth : upcoming).slice(0, 4);
+  // A category picked from the cards may not be one of the tabs.
+  const tabs = filters.category && !categoryTabs.includes(filters.category) ? [...categoryTabs, filters.category] : categoryTabs;
+
+  return (
+    <>
+      {/* Phone heading: venue picture with the city picker on it. */}
+      <div className="relative -mt-6 md:hidden">
+        <Image src="/explore/banner.webp" alt="" width={528} height={236} preload className="h-auto w-full pt-20 [mask-image:linear-gradient(to_bottom,black_75%,transparent)]" />
+        <label className="absolute top-10 right-6 flex items-center gap-1 rounded-full bg-white/10 pl-3 text-xs backdrop-blur">
+          <Location size={14} />
+          <span className="sr-only">City</span>
+          <select value={filters.city} onChange={(event) => change({ city: event.target.value })} className="h-8 cursor-pointer rounded-full bg-transparent pr-3 [&>option]:text-black">
+            <option value="">All cities</option>
+            {cities.map((city) => (
+              <option key={city} value={city}>{city === "Online" ? city : `${city}, Nigeria`}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <section className="mx-auto w-full max-w-[1376px] px-6 pt-4 md:pt-16 lg:pt-24">
+        <div className="flex flex-col items-center gap-4 text-center md:flex-row md:items-center md:justify-between md:text-left">
+          <div className="flex flex-col items-center gap-4 md:items-start">
+            <h1>
+              <span className="sr-only">Find your next experience.</span>
+              {/* The headline is artwork from the design until the Ganky font is licensed for the web. */}
+              <Image src="/explore/title.svg" alt="" width={699} height={56} preload className="hidden h-auto w-full max-w-[699px] md:block" />
+              <Image src="/explore/title-phone.svg" alt="" width={231} height={26} className="h-auto w-[231px] md:hidden" />
+            </h1>
+            <p className="max-w-[320px] text-sm font-light md:max-w-none md:text-2xl">
+              Discover events, experiences and communities worth showing up for.
+            </p>
+          </div>
+          <button type="button" onClick={showEverything} className={`${allButton} shrink-0 cursor-pointer`}>
+            Explore All Events
+            <ArrowRight size={18} />
+          </button>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-4 lg:mt-16 lg:flex-row lg:items-center lg:justify-between">
+          <label className="flex h-[52px] w-full items-center gap-3 rounded-full border border-white/10 bg-black/30 px-5 focus-within:border-white/50 lg:max-w-[652px]">
+            <SearchNormal1 size={18} className="shrink-0" />
+            <span className="sr-only">Search events</span>
+            <input
+              type="search"
+              value={filters.query}
+              onChange={(event) => change({ query: event.target.value })}
+              placeholder="Search events, artists, organizers or locations..."
+              className="w-full bg-transparent text-[15px] outline-none placeholder:text-white/60"
+            />
+          </label>
+          <div role="group" aria-label="City" className="hidden gap-3 lg:flex">
+            {cities.map((city) => (
+              <button
+                key={city}
+                type="button"
+                aria-pressed={filters.city === city}
+                onClick={() => change({ city: filters.city === city ? "" : city })}
+                className={`${chip} aria-pressed:bg-white aria-pressed:text-black lg:px-4 xl:px-6`}
+              >
+                {city}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div role="group" aria-label="Category" className="mt-6 hidden flex-wrap justify-between gap-2 border-t border-white/10 pt-5 lg:flex">
+          {["", ...tabs].map((name) => (
+            <button
+              key={name || "All"}
+              type="button"
+              aria-pressed={filters.category === name}
+              onClick={() => change({ category: name })}
+              className={`${chip} aria-pressed:bg-green aria-pressed:text-black`}
+            >
+              {name || "All"}
+            </button>
+          ))}
+        </div>
+
+        <div className="-mx-6 mt-4 flex gap-2 overflow-x-auto px-6 pb-1 lg:hidden">
+          {selects.map((item) => (
+            <select
+              key={item.key}
+              aria-label={item.label}
+              value={filters[item.key]}
+              onChange={(event) => change({ [item.key]: event.target.value })}
+              className={`${select} [&>option]:text-black`}
+            >
+              <option value="">{item.label}</option>
+              {item.options.map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+              {item.key === "category" && filters.category && !categoryTabs.includes(filters.category) && (
+                <option value={filters.category}>{filters.category}</option>
+              )}
+            </select>
+          ))}
+        </div>
+
+        <div id="results" className="scroll-mt-28 pt-8 lg:pt-12" aria-live="polite">
+          {results.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              <Image src="/explore/empty.webp" alt="" width={218} height={200} className="h-auto w-[218px]" />
+              <h2 className="mt-4 text-3xl font-bold tracking-tight">Nothing here yet.</h2>
+              <p className="max-w-[340px] text-sm font-light text-white/80">
+                We couldn&apos;t find events matching your search. Try another search or explore what&apos;s happening nearby.
+              </p>
+              <button type="button" onClick={showEverything} className={`${allButton} mt-4 cursor-pointer`}>
+                Explore All Events
+                <ArrowRight size={18} />
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Phones swipe sideways through two rows; wider screens get a grid of six. */}
+              <ul className="-mx-6 grid snap-x scroll-px-5 auto-cols-[min(82vw,340px)] grid-flow-col grid-rows-2 gap-3 overflow-x-auto px-5 pb-2 md:mx-0 md:auto-cols-auto md:grid-flow-row md:grid-cols-2 md:grid-rows-none md:gap-6 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-3 xl:gap-x-16">
+                {results.map((event, position) => (
+                  <li key={event.slug} className={`min-w-0 snap-start ${!showAll && position >= PAGE ? "md:hidden" : ""}`}>
+                    <EventRow event={event} />
+                  </li>
+                ))}
+              </ul>
+              {!showAll && results.length > PAGE && (
+                <button type="button" onClick={() => setShowAll(true)} className="mx-auto mt-8 hidden h-11 md:block cursor-pointer rounded-full border border-white/20 px-6 text-sm transition hover:bg-white/10">
+                  Show {results.length - PAGE} more
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      {soon.length > 0 && (
+        <section className="mx-auto w-full max-w-[1376px] px-6 pt-14 md:hidden">
+          <h2 className={heading}>{thisMonth.length ? "Happening this month" : "Coming up next"}</h2>
+          <CardRow events={soon} twoRows={soon.length > 2} />
+        </section>
+      )}
+
+      <section className="mx-auto w-full max-w-[1376px] px-6 pt-14 md:pt-28">
+        <h2 className={heading}>Featured events</h2>
+        <CardRow events={featured.filter((event) => isUpcoming(event, now))} />
+        <button type="button" onClick={showEverything} className={`${allButton} mx-auto mt-10 cursor-pointer`}>
+          Explore All Events
+          <ArrowRight size={18} />
+        </button>
+      </section>
+
+      <section className="mx-auto hidden w-full max-w-[1376px] px-6 pt-32 md:block">
+        <h2 className={heading}>Discover by category</h2>
+        <ul className="mt-6 grid grid-cols-2 gap-4 md:mt-12 lg:grid-cols-4 lg:gap-x-3 lg:gap-y-6">
+          {categories.map(({ label, value, Icon, color }) => (
+            <li key={label}>
+              <button
+                type="button"
+                aria-pressed={filters.category === value}
+                onClick={() => {
+                  change({ category: value, city: "", query: "" });
+                  jump();
+                }}
+                className="flex h-[147px] w-full cursor-pointer flex-col justify-between rounded-2xl border border-white/5 bg-black/40 p-6 text-left transition hover:bg-white/10 aria-pressed:border-white/40"
+              >
+                <Icon size={32} color={color} />
+                <span className="text-lg font-light text-line md:text-2xl">{label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+/** Ticket cards: swiped sideways on phones, a grid from tablet up. */
+function CardRow({ events, twoRows = false }: { events: ConviaEvent[]; twoRows?: boolean }) {
+  return (
+    <ul className={`-mx-6 mt-6 grid snap-x scroll-px-6 auto-cols-[250px] grid-flow-col gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:mt-12 md:auto-cols-auto md:grid-flow-row md:grid-cols-2 md:grid-rows-none md:overflow-visible md:px-0 lg:grid-cols-4 ${twoRows ? "grid-rows-2" : ""}`}>
+      {events.map((event) => (
+        <li key={event.slug} className="snap-start md:mx-auto md:w-full md:max-w-[321px]">
+          <TicketCard event={event} />
+        </li>
+      ))}
+    </ul>
+  );
+}

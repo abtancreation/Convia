@@ -135,10 +135,7 @@ export default function EventSolutionsPage() {
         </div>
       </section>
 
-      <section className="pt-20 md:pt-32">
-        <SectionTitle className="px-6">From idea to event day.</SectionTitle>
-        <FeatureRail items={steps} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" numbered />
-      </section>
+      <FeatureRail title="From idea to event day." items={steps} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" numbered />
 
       <section className="mx-auto w-full max-w-[1376px] px-6 pt-20 md:pt-32">
         <SectionTitle>

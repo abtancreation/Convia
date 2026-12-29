@@ -12,6 +12,10 @@ export type ConviaEvent = {
   subtitle: string;
   description: string;
   venue: string;
+  /** One of the cities on Explore Events, or "Online". */
+  city: string;
+  /** The first one is shown on the event's compact card. */
+  categories: string[];
   /** ISO 8601 with offset (WAT is +01:00). */
   startsAt: string;
   salesEndAt: string;
