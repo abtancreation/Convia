@@ -7,6 +7,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { usePublish } from "@/hooks/usePublish";
 import { createSteps, stepError } from "@/lib/eventDraft";
+import { upgradeText } from "@/lib/plans";
 import { organizerActions } from "@/store/slices/organizerSlice";
 import type { EventDraft } from "@/types";
 import { AboutFields, CoverField, NameFields, RegistrationFields, TicketFields, WhenFields } from "./fields";
@@ -63,7 +64,7 @@ export function EventSummary() {
           </div>
           <button type="submit" disabled={pending} className={`${button} hidden md:block lg:h-[4.25rem] lg:text-xl`}>{pending ? "Publishing…" : "Publish Event"}</button>
         </header>
-        {problem && <p role="alert" className="mx-6 mt-6 rounded-lg bg-[#fdeceb] px-4 py-3 font-medium text-danger md:mx-0">{problem}</p>}
+        {problem && <p role="alert" className="mx-6 mt-6 rounded-lg bg-[#fdeceb] px-4 py-3 font-medium text-danger md:mx-0">{problem}{problem === upgradeText.events && <> <Link href="/workspace/plan" className="whitespace-nowrap underline">See Pro</Link></>}</p>}
 
         <div aria-busy={!ready} className="grid gap-10 bg-white p-6 text-black md:mt-10 md:rounded-3xl md:p-10 lg:mt-20 lg:grid-cols-2 lg:gap-x-40">
           <div className="flex min-w-0 flex-col gap-10">

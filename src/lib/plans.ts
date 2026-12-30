@@ -26,7 +26,7 @@ export type Feature = keyof Limits;
 /** What each plan includes, following the Pricing page. The backend checks the same list. */
 export const limits: Record<Plan, Limits> = {
   free: { events: 1, ticketTypes: 1, entryPoints: 1, invites: 0, discounts: false, analytics: false, team: false, teamByEvent: false, export: false, questions: false },
-  pro: { events: 1, ticketTypes: 50, entryPoints: 100, invites: 300, discounts: true, analytics: true, team: true, teamByEvent: false, export: true, questions: true },
+  pro: { events: Infinity, ticketTypes: 50, entryPoints: 100, invites: 300, discounts: true, analytics: true, team: true, teamByEvent: false, export: true, questions: true },
   business: { events: Infinity, ticketTypes: 50, entryPoints: 100, invites: 1000, discounts: true, analytics: true, team: true, teamByEvent: true, export: true, questions: true },
 };
 
@@ -34,7 +34,7 @@ export const planName: Record<Plan, string> = { free: "Free", pro: "Pro", busine
 
 /** What to say when a plan doesn't include something. */
 export const upgradeText: Record<Feature, string> = {
-  events: "Your plan runs one event at a time. Wait until it has ended, or move to Business to run several.",
+  events: "The Free plan runs one event at a time. Upgrade to Pro to run several, or wait until this one has ended.",
   ticketTypes: "The Free plan includes one ticket type. Upgrade to Pro to add more, like VIP or Early Bird.",
   entryPoints: "The Free plan includes one entry point. Upgrade to Pro to check people in at several doors.",
   invites: "Inviting guests by email is part of Pro.",
@@ -46,7 +46,7 @@ export const upgradeText: Record<Feature, string> = {
   questions: "Asking your own questions at checkout is part of Pro.",
 };
 /** The first plan that has it. */
-export const planWith = (feature: Feature): Plan => (feature === "events" || feature === "teamByEvent" ? "business" : "pro");
+export const planWith = (feature: Feature): Plan => (feature === "teamByEvent" ? "business" : "pro");
 
 /** Whether a plan has room for one more, or includes something at all. */
 export const includes = (plan: Plan, feature: Feature, used = 0): boolean => {

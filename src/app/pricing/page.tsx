@@ -31,7 +31,7 @@ const plans = [
     tagline: "For growing events",
     intro: "More control, more insight and more tools to run your event.",
     lead: "Include everything in Free, plus:",
-    features: ["Multiple ticket types", "Advanced ticket controls", "Advanced analytics", "Team collaboration", "Attendee export", "Custom event settings", "Promotional tools", "Priority support"],
+    features: ["Multiple events", "Multiple ticket types", "Advanced ticket controls", "Advanced analytics", "Team collaboration", "Attendee export", "Custom event settings", "Promotional tools", "Priority support"],
     action: { label: "Start with Pro", href: "/signup?plan=pro", style: "bg-[#ff6e00] text-black" },
   },
   {
@@ -42,7 +42,7 @@ const plans = [
     tagline: "For professional event teams",
     intro: "Built for organizations running multiple or more complex events.",
     lead: "Include everything in Pro, plus:",
-    features: ["Multiple events", "Advanced team permissions", "Organization management", "Advanced reporting", "Higher operational limits", "Dedicated support", "Custom requirements", "API access / integrations where applicable"],
+    features: ["Advanced team permissions", "Organization management", "Advanced reporting", "Higher operational limits", "Dedicated support", "Custom requirements", "API access / integrations where applicable"],
     action: { label: "Talk to Sales", href: contactHref, style: "bg-[#aeec01] text-black" },
   },
 ];

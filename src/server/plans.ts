@@ -17,7 +17,7 @@ export const planOfEvent = async (db: Runner, eventId: string): Promise<Plan> =>
 
 /** Stops what the plan doesn't include. What someone already has keeps working when their plan ends. */
 export function needPlan(plan: Plan, feature: Feature, used = 0): void {
-  if (!includes(plan, feature, used)) throw new Problem(limits[plan][feature] && plan !== "free" && feature !== "events" ? "That’s the most your plan allows." : upgradeText[feature], 402);
+  if (!includes(plan, feature, used)) throw new Problem(limits[plan][feature] && plan !== "free" ? "That’s the most your plan allows." : upgradeText[feature], 402);
 }
 
 type User = { id: string; name: string; email: string };

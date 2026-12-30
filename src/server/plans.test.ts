@@ -57,10 +57,11 @@ describe.skipIf(!url)("plans and payout PINs", () => {
     await db.query("update organizations set plan = 'pro', plan_until = now() + interval '1 hour' where id = $1", [ada.org]);
     await change(ticket);
     await change({ do: "event.save", registration: { collectPhone: true, collectGender: false, detailsFrom: "buyer", questions: ["Why?"] } });
-    await expect(publish(ada)).rejects.toMatchObject({ status: 402 });
+    await publish(ada);
     await expect(invite(db, noMail, ada, { team: ada.org, role: "door", events: [randomUUID()], email: "b@example.com" }, site)).rejects.toThrow("Business");
     await db.query("update organizations set plan_until = now() - interval '1 second' where id = $1", [ada.org]);
-    expect((await readPlan(db, ada.id)).plan).toBe("free");
+    expect(await readPlan(db, ada.id)).toMatchObject({ plan: "free", events: 2 });
+    await expect(publish(ada)).rejects.toMatchObject({ status: 402 });
     await change({ do: "event.save", registration: { collectPhone: false, collectGender: false, detailsFrom: "buyer", questions: ["Why?"] } });
     await expect(change({ ...ticket, name: "Table" })).rejects.toMatchObject({ status: 402 });
   });
@@ -69,7 +70,7 @@ describe.skipIf(!url)("plans and payout PINs", () => {
     const ada = await owner();
     const tries = await Promise.allSettled([publish(ada), publish(ada), publish(ada)]);
     expect(tries.filter((one) => one.status === "fulfilled")).toHaveLength(1);
-    const big = await owner("business");
+    const big = await owner("pro");
     await Promise.all([publish(big), publish(big), publish(big)]);
   });
 

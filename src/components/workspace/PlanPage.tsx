@@ -16,8 +16,8 @@ import { wideBrand, wideSoft } from "./ui";
 const box = "flex-1 rounded-t-3xl bg-panel px-6 pt-6 pb-16 text-black lg:mx-20 lg:mb-14 lg:min-h-[56.8125rem] lg:flex-none lg:rounded-[2.5rem] lg:p-8";
 const included = {
   free: ["One event at a time", "One ticket type", "One entry point", "QR tickets by email", "Sales totals", "Reminders and updates to buyers"],
-  pro: ["Several ticket types, like VIP and Early Bird", "Discount codes", "Guest invites by email, up to 300 new people a day", "Your own questions at checkout", "Sales charts, audience insights and reports", "Several entry points", "A team with roles", "Attendee list export", "Priority support"],
-  business: ["Several events at the same time", "Team access for chosen events", "Up to 1,000 new invites a day", "Dedicated support"],
+  pro: ["Several events at the same time", "Several ticket types, like VIP and Early Bird", "Discount codes", "Guest invites by email, up to 300 new people a day", "Your own questions at checkout", "Sales charts, audience insights and reports", "Several entry points", "A team with roles", "Attendee list export", "Priority support"],
+  business: ["Team access for chosen events", "Up to 1,000 new invites a day", "Dedicated support"],
 };
 const naira = (value: number) => `₦${value.toLocaleString("en-NG")}`;
 
