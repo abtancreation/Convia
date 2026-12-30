@@ -8,7 +8,7 @@ import { eventChanges, loadWorkspace, publishEvent } from "./events";
 import type { Mail } from "./mail";
 import { changeEvent } from "./manage";
 import { emailCancelled, emailPayout } from "./notices";
-import { createOrder } from "./orders";
+import { createOrder, settleOrder } from "./orders";
 import { allowances, automaticPayouts } from "./payouts";
 import type { Paystack } from "./paystack";
 
@@ -173,6 +173,34 @@ describe.skipIf(!url)("changing an event", () => {
     await expect(p.change({ do: "event.save", format: "Virtual" })).rejects.toThrow("meeting link");
     await p.change({ do: "event.save", format: "Virtual", link: "https://meet.example.com/x" });
     await expect(p.change({ do: "event.save", format: "In-person" })).rejects.toThrow("Add the venue");
+  });
+
+  it("asks buyers the organizer's questions and keeps the answers with each ticket", async () => {
+    const p = await party();
+    await p.change({ do: "ticket.save", name: "Paid", description: "", price: 1_000, total: 50, startsAt: inDays(-1), endsAt: inDays(9), active: true, limit: null });
+    const paid = (await p.work()).tickets.find((t) => t.name === "Paid")!.id;
+    const ask = (registration: object) => p.change({ do: "event.save", registration });
+    const order = (people: object[], quantity = people.length) => createOrder(db, pay, { event: p.slug, ticketType: paid, quantity, buyer: people[0] as { name: string; email: string }, attendees: people as { name: string; email: string }[] }, "https://convia.test");
+    const bola = { name: "Bola", email: `${randomUUID()}@example.com`, phone: "+234 801", gender: "Female", answers: { "T-shirt size?": "M", Old: "x" } };
+    const kemi = { name: "Kemi", email: "kemi@example.com" };
+
+    await ask({ collectPhone: true, collectGender: false, detailsFrom: "buyer", questions: [" T-shirt size? ", "T-shirt size?", ""] });
+    expect((await p.work()).event.registration!.questions).toEqual(["T-shirt size?"]);
+    await expect(order([{ ...bola, answers: {} }])).rejects.toThrow("T-shirt size?");
+    await expect(order([{ ...bola, phone: undefined }])).rejects.toThrow("phone number");
+    const { reference } = await order([bola, kemi], 3);
+    const saved = await one<{ attendees: object[] }>(db, "select attendees from orders where reference = $1", [reference]);
+    // Only what was asked is kept. The third ticket is the buyer's too.
+    const mine = { name: "Bola", email: bola.email, phone: "+234 801", answers: { "T-shirt size?": "M" } };
+    expect(saved!.attendees).toEqual([mine, kemi, mine]);
+
+    await settleOrder(db, { reference, status: "success", amount: (3_000 + 480) * 100, currency: "NGN", id: "1" });
+    expect((await p.guests()).filter((g) => g.answers).map((g) => [g.phone, g.answers])).toEqual([["+234 801", { "T-shirt size?": "M" }], ["+234 801", { "T-shirt size?": "M" }]]);
+
+    await ask({ collectPhone: false, collectGender: true, detailsFrom: "each", questions: ["Team"] });
+    await expect(order([bola], 2)).rejects.toThrow("details of each person");
+    await expect(order([{ ...bola, answers: { Team: "A" } }, kemi])).rejects.toThrow("“Team”");
+    await order([{ ...bola, answers: { Team: "A" } }, { ...kemi, answers: { Team: "B" } }]);
   });
 
   it("stops sales when paused", async () => {

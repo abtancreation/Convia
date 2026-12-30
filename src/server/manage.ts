@@ -4,7 +4,7 @@ import { formatCardTime } from "../lib/dates";
 import { cityOf } from "../lib/eventDraft";
 import { many, one, tx, type Db, type Tx } from "./db";
 import { invitePhone } from "./door";
-import type { Details } from "./events";
+import { tidyQuestions, type Details } from "./events";
 import { imageUrl, saveImage } from "./images";
 import { cancelPayout, COOLING_MINUTES, requestPayout } from "./payouts";
 import { Problem } from "./problem";
@@ -32,6 +32,7 @@ const changeInput = z.discriminatedUnion("do", [
     format: z.enum(["In-person", "Virtual", "Hybrid"]).optional(), venue: z.string().trim().max(500).optional(), link: z.string().trim().max(500).optional(),
     startsAt: time.optional(), endsAt: time.optional(),
     pictures: z.object({ wide: picture, cover: picture }).optional(), host: named(60).optional(),
+    registration: z.object({ collectPhone: z.boolean(), collectGender: z.boolean(), detailsFrom: z.enum(["buyer", "each"]), questions: z.array(z.string().max(150)).max(20) }).optional(),
   }),
   z.object({ do: z.literal("sales.set"), paused: z.boolean(), startsAt: time, endsAt: time }),
   z.object({ do: z.literal("event.cancel"), reason: named(140) }),
@@ -219,6 +220,7 @@ async function saveEvent(t: Tx, event: Managed, c: Of<"event.save">, pictures: {
   if (c.categories) details.categories = c.categories;
   if (c.pictures) Object.assign(details, { coverId: pictures.coverId, wideId: pictures.wideId });
   if (c.host) details.host = c.host;
+  if (c.registration) details.registration = { ...c.registration, questions: tidyQuestions(c.registration.questions) };
 
   if (c.format || c.venue !== undefined || c.link !== undefined) {
     details.format = c.format ?? details.format;

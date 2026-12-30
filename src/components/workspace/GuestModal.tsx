@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
 import { formatShortTime } from "@/lib/dates";
+import { answerOf, askedOf } from "@/lib/workspace";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import { Modal, wideBrand, wideSoft } from "./ui";
 
@@ -31,6 +32,7 @@ export function GuestModal({ guestId, onClose }: { guestId: string; onClose: () 
     ["Ticket ID", guest.id],
     ["Order", `#${guest.order}`],
     ["Registered", formatShortTime(guest.registeredAt)],
+    ...askedOf(work).map((asked) => [asked, answerOf(guest, asked) || "—"]),
     ["Check-in", checkedIn ? `${formatShortTime(checkedIn.at)}, ${entry}` : "Not checked in"],
   ];
 

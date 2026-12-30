@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { orderLines } from "../lib/sales";
-import type { Order } from "../types";
+import type { Order, Registration } from "../types";
 import { newReference, newTicketId, qrText } from "./codes";
 import { many, one, tx, type Db, type Tx } from "./db";
 import { getEvent } from "./events";
@@ -14,20 +14,44 @@ import { queueRefund } from "./refunds";
 export const HOLD_MINUTES = 15;
 
 const person = z.object({ name: z.string().trim().min(1).max(120), email: z.email().max(200).toLowerCase() });
+const details = { phone: z.string().trim().max(30).optional(), gender: z.string().max(30).optional(), answers: z.record(z.string().max(200), z.string().trim().max(500)).optional() };
 export const orderInput = z.object({
   event: z.string().min(1).max(200),
   ticketType: z.uuid(),
   quantity: z.int().min(1).max(10),
   buyer: person.extend({ phone: z.string().trim().max(30).optional() }),
-  attendees: z.array(person.extend({ phone: z.string().trim().max(30).optional(), gender: z.string().max(30).optional() })).max(10).default([]),
+  attendees: z.array(person.extend(details)).max(10).default([]),
   discount: z.string().trim().max(40).optional(),
 });
 export type OrderInput = z.input<typeof orderInput>;
 
 type OrderRow = {
   id: string; reference: string; event_id: string; ticket_type_id: string; discount_id: string | null; quantity: number;
-  buyer_name: string; buyer_email: string; attendees: { name: string; email: string }[]; subtotal: number; discount: number; total: number; status: string;
+  buyer_name: string; buyer_email: string; attendees: Holder[]; subtotal: number; discount: number; total: number; status: string;
 };
+
+type Holder = { name: string; email: string; phone?: string; gender?: string; answers?: Record<string, string> };
+
+/** Who each ticket is for, with only what the organizer asks. Tickets without their own person belong to the buyer. */
+function holders(wanted: z.output<typeof orderInput>, ask: Registration | undefined): Holder[] {
+  const each = ask?.detailsFrom === "each";
+  if (each && wanted.quantity > 1 && wanted.attendees.length < wanted.quantity) throw new Problem("Add the details of each person.");
+  const read = (given: Holder, full: boolean): Holder => {
+    const { name, email } = given;
+    if (!full || !ask) return { name, email };
+    const missing = ask.questions.find((question) => !given.answers?.[question]);
+    if (missing) throw new Problem(`Please answer “${missing}”. If you don’t see it, refresh the page.`);
+    return {
+      name, email,
+      ...(ask.collectPhone && given.phone && { phone: given.phone }),
+      ...(ask.collectGender && given.gender && { gender: given.gender }),
+      ...(ask.questions.length > 0 && { answers: Object.fromEntries(ask.questions.map((question) => [question, given.answers![question]])) }),
+    };
+  };
+  const buyer = read({ ...wanted.attendees[0], ...wanted.buyer }, true);
+  if (ask?.collectPhone && !buyer.phone) throw new Problem("Add your phone number.");
+  return Array.from({ length: wanted.quantity }, (_, i) => (i > 0 && wanted.attendees[i] ? read(wanted.attendees[i], each) : buyer));
+}
 
 /**
  * Keeps the tickets for the buyer, then opens a Paystack payment. The price always comes from the
@@ -37,10 +61,11 @@ export async function createOrder(db: Db, pay: Paystack, input: OrderInput, site
   const wanted = orderInput.parse(input);
 
   const order = await tx(db, async (t) => {
-    const event = await one<{ id: string; status: string; sales_paused: boolean }>(t, "select id, status, sales_paused from events where slug = $1 for share", [wanted.event]);
+    const event = await one<{ id: string; status: string; sales_paused: boolean; ask?: Registration }>(t, "select id, status, sales_paused, details->'registration' as ask from events where slug = $1 for share", [wanted.event]);
     if (!event || event.status === "draft") throw new Problem("We can’t find that event.", 404);
     if (event.status === "cancelled") throw new Problem("This event was cancelled.", 409);
     if (event.sales_paused) throw new Problem("Ticket sales are paused.", 409);
+    const attendees = holders(wanted, event.ask ?? undefined);
 
     // One statement checks and takes the tickets, so two buyers can never get the last one.
     const type = await one<{ price: number; per_person: number | null }>(
@@ -77,12 +102,11 @@ export async function createOrder(db: Db, pay: Paystack, input: OrderInput, site
 
     // The same rule the checkout page shows, in naira, then stored in kobo.
     const lines = orderLines({ id: "", name: "", remaining: 0, price: type.price / 100 }, wanted.quantity, discount ? { code: "", percentOff: discount.percent_off } : null);
-    const attendees = Array.from({ length: wanted.quantity }, (_, i) => wanted.attendees[i] ?? { name: wanted.buyer.name, email: wanted.buyer.email });
     const saved = await one<OrderRow>(
       t,
       `insert into orders (reference, event_id, ticket_type_id, discount_id, quantity, buyer_name, buyer_email, buyer_phone, attendees, subtotal, discount, fees, total, expires_at)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now() + make_interval(mins => $14)) returning *`,
-      [newReference("ORD"), event.id, wanted.ticketType, discount?.id ?? null, wanted.quantity, wanted.buyer.name, wanted.buyer.email, wanted.buyer.phone ?? null,
+      [newReference("ORD"), event.id, wanted.ticketType, discount?.id ?? null, wanted.quantity, wanted.buyer.name, wanted.buyer.email, attendees[0].phone ?? null,
         JSON.stringify(attendees), lines.subtotal * 100, lines.discount * 100, lines.fees * 100, lines.total * 100, HOLD_MINUTES],
     );
     if (saved!.total === 0) await fulfil(t, saved!, null);
@@ -155,8 +179,8 @@ async function fulfil(t: Tx, order: OrderRow, provider: string | null) {
   const net = (order.subtotal - order.discount) / 100;
   const share = Math.floor(net / order.quantity);
   const extra = net - share * order.quantity;
-  for (const [i, attendee] of order.attendees.entries()) {
-    await insertTicket(t, [order.event_id, order.id, order.ticket_type_id, attendee.name, attendee.email, (share + (i < extra ? 1 : 0)) * 100]);
+  for (const [i, { name, email, ...told }] of order.attendees.entries()) {
+    await insertTicket(t, [order.event_id, order.id, order.ticket_type_id, name, email, (share + (i < extra ? 1 : 0)) * 100, told]);
   }
   if (net > 0) await t.query("insert into ledger (event_id, kind, amount, source_id) values ($1, 'sale', $2, $3)", [order.event_id, net * 100, order.id]);
   await addJob(t, "email.tickets", order.id, { order: order.id });
@@ -164,7 +188,7 @@ async function fulfil(t: Tx, order: OrderRow, provider: string | null) {
 
 async function insertTicket(t: Tx, values: unknown[]) {
   for (;;) {
-    const { rowCount } = await t.query("insert into tickets (id, event_id, order_id, ticket_type_id, holder_name, holder_email, paid) values ($1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing", [newTicketId(), ...values]);
+    const { rowCount } = await t.query("insert into tickets (id, event_id, order_id, ticket_type_id, holder_name, holder_email, paid, details) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing", [newTicketId(), ...values]);
     if (rowCount) return; // otherwise that ID exists already, about once in a few hundred million
   }
 }

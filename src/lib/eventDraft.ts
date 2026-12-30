@@ -101,6 +101,7 @@ export function draftToEvent(draft: EventDraft, organizer: string, cities: strin
     format: draft.format,
     link: draft.format === "In-person" ? undefined : draft.link.trim(),
     visibility: draft.visibility,
+    registration: { collectPhone: draft.collectPhone, collectGender: draft.collectGender, detailsFrom: draft.detailsFrom, questions: [...new Set(draft.questions.map((question) => question.trim()).filter(Boolean))] },
     salesEndAt: startsAt,
     tiers: [
       {

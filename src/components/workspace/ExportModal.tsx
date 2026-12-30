@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useWork } from "@/hooks/useWork";
 import { formatShortTime } from "@/lib/dates";
 import { downloadCsv, printTable } from "@/lib/download";
-import { exportFields, exportRows, toCsv, type ExportField } from "@/lib/workspace";
+import { askedOf, exportFields, exportRows, toCsv, type ExportField } from "@/lib/workspace";
 import type { Guest } from "@/types";
 import { Modal, wideBrand } from "./ui";
 
@@ -19,14 +19,15 @@ export function ExportModal({ filtered, selected, onClose }: Props) {
   const { work, slug } = useWork();
   const name = useId();
   const [who, setWho] = useState<"all" | "filtered" | "selected">(selected.length ? "selected" : filtered.length < work.guests.length ? "filtered" : "all");
-  const [fields, setFields] = useState<ExportField[]>([...exportFields]);
+  const every = [...exportFields, ...askedOf(work).filter((asked) => !(exportFields as readonly string[]).includes(asked))];
+  const [fields, setFields] = useState<ExportField[]>(every);
   const [format, setFormat] = useState<"csv" | "pdf">("csv");
   const groups = { all: work.guests, filtered, selected };
   const labels = { all: "All attendees", filtered: "Current filtered results", selected: "Selected attendees" };
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const rows = exportRows(work, groups[who], exportFields.filter((field) => fields.includes(field)), formatShortTime);
+    const rows = exportRows(work, groups[who], every.filter((field) => fields.includes(field)), formatShortTime);
     if (format === "csv") {
       downloadCsv(`${slug}-attendees.csv`, toCsv(rows));
       toast.success(`${groups[who].length.toLocaleString("en-NG")} attendees exported`);
@@ -52,7 +53,7 @@ export function ExportModal({ filtered, selected, onClose }: Props) {
         <fieldset>
           <legend className={heading}>Include</legend>
           <div className="clear-both flex flex-col gap-3">
-            {exportFields.map((field) => (
+            {every.map((field) => (
               <label key={field} className={row}>
                 <input type="checkbox" checked={fields.includes(field)} onChange={(e) => setFields(e.target.checked ? [...fields, field] : fields.filter((other) => other !== field))} className="size-4 accent-brand" />
                 {field}

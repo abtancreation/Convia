@@ -153,7 +153,7 @@ describe.skipIf(!url)("accounts and events with a database", () => {
     async banks() { return []; }, async accountName() { return null; }, async saveAccount() { return "RCP_x"; },
       async refund() { return { id: "1" }; }, async transfer() {},
     };
-    const buyer = { name: "Tunde Bello", email: newEmail() };
+    const buyer = { name: "Tunde Bello", email: newEmail(), phone: "+234 801 234 5678" };
     const order = await createOrder(db, pay, { event: event.slug, ticketType: event.tiers[0].id, quantity: 2, buyer }, site);
     expect((await showOrder(db, order.reference, "s")).order).toMatchObject({ status: "pending", total: 10_800, payAt: `https://checkout.test/${order.reference}` });
     paid = order.total;

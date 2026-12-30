@@ -189,11 +189,21 @@ export function lookUpTicket(work: WorkspaceEvent, entry: EntryPoint, code: stri
 }
 
 export const exportFields = ["Name", "Email", "Ticket type", "Ticket ID", "Order ID", "Registration date", "Check-in status"] as const;
-export type ExportField = (typeof exportFields)[number];
+/** The fixed columns, then whatever this event asked people. */
+export type ExportField = string;
+
+/** What people were asked, in order: phone, gender, then the organizer's questions, old ones included. */
+export function askedOf(work: WorkspaceEvent): string[] {
+  const { guests, event } = work;
+  const questions = new Set(event.registration?.questions);
+  for (const guest of guests) for (const question of Object.keys(guest.answers ?? {})) questions.add(question);
+  return [...(guests.some((guest) => guest.phone) ? ["Phone"] : []), ...(guests.some((guest) => guest.gender) ? ["Gender"] : []), ...questions];
+}
+export const answerOf = (guest: Guest, asked: string) => guest.answers?.[asked] ?? (asked === "Phone" ? guest.phone : asked === "Gender" ? guest.gender : undefined) ?? "";
 
 export function exportRows(work: WorkspaceEvent, guests: Guest[], fields: readonly ExportField[], date: (iso: string) => string): string[][] {
   const tickets = new Map(work.tickets.map((ticket) => [ticket.id, ticket.name]));
-  const value: Record<ExportField, (guest: Guest) => string> = {
+  const value: Record<(typeof exportFields)[number], (guest: Guest) => string> = {
     Name: (guest) => guest.name,
     Email: (guest) => guest.email,
     "Ticket type": (guest) => tickets.get(guest.ticketId) ?? "",
@@ -202,7 +212,7 @@ export function exportRows(work: WorkspaceEvent, guests: Guest[], fields: readon
     "Registration date": (guest) => date(guest.registeredAt),
     "Check-in status": (guest) => (guest.checkedIn ? `Checked in ${date(guest.checkedIn.at)}` : "Not checked in"),
   };
-  return [[...fields], ...guests.map((guest) => fields.map((field) => value[field](guest)))];
+  return [[...fields], ...guests.map((guest) => fields.map((field) => value[field as keyof typeof value]?.(guest) ?? answerOf(guest, field)))];
 }
 
 /** Quotes every cell, and stops spreadsheets from running text that looks like a formula. */
@@ -237,6 +247,6 @@ export function guestsFromOrder(order: Order, tickets: TicketType[]): Guest[] {
   const spent = order.subtotal - order.discount;
   return Array.from({ length: order.quantity }, (_, i) => {
     const person = order.attendees[i] ?? order.attendees[0];
-    return { id: `${order.reference}-${i + 1}`, order: order.reference, name: `${person.firstName} ${person.lastName}`, email: person.email, ticketId: ticket.id, registeredAt: order.purchasedAt, paid: Math.floor(spent / order.quantity) + (i < spent % order.quantity ? 1 : 0) };
+    return { phone: person.phone || undefined, gender: person.gender || undefined, answers: person.answers, id: `${order.reference}-${i + 1}`, order: order.reference, name: `${person.firstName} ${person.lastName}`, email: person.email, ticketId: ticket.id, registeredAt: order.purchasedAt, paid: Math.floor(spent / order.quantity) + (i < spent % order.quantity ? 1 : 0) };
   });
 }

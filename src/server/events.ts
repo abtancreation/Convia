@@ -2,7 +2,7 @@ import { z } from "zod";
 import { cities } from "../lib/cities";
 import { TERMS_VERSION } from "../lib/terms";
 import { createSteps, draftToEvent, stepError } from "../lib/eventDraft";
-import type { CardTheme, ConviaEvent, EventChanges, EventDraft, EventWork, Guest, WorkspaceEvent } from "../types";
+import type { CardTheme, ConviaEvent, EventChanges, EventDraft, EventWork, Guest, Registration, WorkspaceEvent } from "../types";
 import { many, one, tx, type Db, type Runner } from "./db";
 import { imageUrl, saveImage } from "./images";
 import { limit } from "./limits";
@@ -28,8 +28,11 @@ export type Details = Pick<ConviaEvent, "subtitle" | "description" | "venue" | "
   wideId?: string;
   /** Who is hosting, when it isn't the account's own name. */
   host?: string;
-  registration: Pick<EventDraft, "collectPhone" | "collectGender" | "detailsFrom" | "questions">;
+  registration?: Registration;
 };
+
+/** Answers are kept by question, so each one can only be asked once. */
+export const tidyQuestions = (questions: string[]) => [...new Set(questions.map((question) => question.trim()).filter(Boolean))];
 
 const themes: CardTheme[] = ["yellow", "orange", "pink", "lime", "purple"];
 const themeFor = (slug: string) => themes[[...slug].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % themes.length];
@@ -55,7 +58,7 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
     const details: Details = {
       subtitle: "", description: event.description, venue: event.venue, city: event.city, categories: event.categories, endLabel: event.endLabel,
       format: event.format, link: event.link, theme: themeFor(event.slug), coverId,
-      registration: { collectPhone: draft.collectPhone, collectGender: draft.collectGender, detailsFrom: draft.detailsFrom, questions: draft.questions.map((q) => q.trim()).filter(Boolean) },
+      registration: event.registration,
     };
     const saved = await tx(db, async (t) => {
       const row = await one<{ id: string }>(
@@ -88,12 +91,12 @@ const lagos = (date: Date) => `${new Date(date.getTime() + 3_600_000).toISOStrin
 
 function toEvent(row: EventRow, now = Date.now()): ConviaEvent {
   // The link to an online event is only for the organizer and, later, for ticket holders.
-  const { subtitle, description, venue, city, categories, endLabel, format, theme, coverId, wideId, host } = row.details;
+  const { subtitle, description, venue, city, categories, endLabel, format, theme, coverId, wideId, host, registration } = row.details;
   const image = coverId && imageUrl(coverId);
   const closed = row.status === "cancelled" || row.sales_paused;
   const open = closed ? [] : row.types.filter((type) => type.active && Date.parse(type.sales_start) <= now);
   return {
-    subtitle, description, venue, city, categories, endLabel, format, theme,
+    subtitle, description, venue, city, categories, endLabel, format, theme, registration,
     slug: row.slug, title: row.title, startsAt: lagos(row.starts_at), endsAt: lagos(row.ends_at), visibility: row.visibility,
     salesEndAt: lagos(new Date(Math.max(row.starts_at.getTime() * Number(!open.length), ...open.map((type) => Date.parse(type.sales_end))))),
     tiers: open.map((type) => ({ id: type.id, name: type.name, price: type.price / 100, remaining: Date.parse(type.sales_end) < now ? 0 : Math.max(0, type.total - type.held - type.sold) })),
@@ -115,11 +118,11 @@ export async function getEvent(db: Runner, slug: string): Promise<ConviaEvent | 
   return row && toEvent(row);
 }
 
-type GuestRow = { event_id: string; id: string; reference: string; holder_name: string; holder_email: string; ticket_type_id: string; created_at: Date; paid: number; scanned_at: Date | null; entry_point_id: string | null };
-const guestSql = `select t.event_id, t.id, o.reference, t.holder_name, t.holder_email, t.ticket_type_id, t.created_at, t.paid, a.scanned_at, a.entry_point_id
+type GuestRow = { event_id: string; id: string; reference: string; holder_name: string; holder_email: string; ticket_type_id: string; created_at: Date; paid: number; details: Pick<Guest, "phone" | "gender" | "answers">; scanned_at: Date | null; entry_point_id: string | null };
+const guestSql = `select t.event_id, t.id, o.reference, t.holder_name, t.holder_email, t.ticket_type_id, t.created_at, t.paid, t.details, a.scanned_at, a.entry_point_id
   from tickets t join orders o on o.id = t.order_id left join admissions a on a.ticket_id = t.id`;
 const toGuest = (g: GuestRow): Guest => ({
-  id: g.id, order: g.reference, name: g.holder_name, email: g.holder_email, ticketId: g.ticket_type_id, registeredAt: g.created_at.toISOString(), paid: g.paid / 100,
+  id: g.id, order: g.reference, name: g.holder_name, email: g.holder_email, ticketId: g.ticket_type_id, registeredAt: g.created_at.toISOString(), paid: g.paid / 100, ...g.details,
   // Without an entry point, the organizer checked them in by hand.
   ...(g.scanned_at && { checkedIn: { at: g.scanned_at.toISOString(), entryId: g.entry_point_id ?? "manual" } }),
 });

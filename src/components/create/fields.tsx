@@ -5,7 +5,7 @@ import { useId } from "react";
 import { categoryTabs } from "@/components/categories";
 import { ImagePicker } from "@/components/ui/ImagePicker";
 import { digits, grouped, Select, Text, TextArea, When } from "@/components/ui/light-form";
-import type { EventDraft, EventFormat } from "@/types";
+import type { EventDraft, EventFormat, Registration } from "@/types";
 
 export type StepProps = { draft: EventDraft; change: (next: Partial<EventDraft>) => void };
 
@@ -122,8 +122,8 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
-export function RegistrationFields({ draft, change }: StepProps) {
-  const group = useId();
+/** What buyers are asked at checkout. Also used in the event's settings. */
+export function QuestionFields({ draft, change }: { draft: Registration; change: (next: Partial<Registration>) => void }) {
   const setQuestion = (index: number, text: string) => change({ questions: draft.questions.map((q, i) => (i === index ? text : q)) });
   return (
     <>
@@ -146,23 +146,35 @@ export function RegistrationFields({ draft, change }: StepProps) {
           <h3 className="text-lg leading-none font-semibold">Additional questions</h3>
           <button
             type="button"
+            disabled={draft.questions.length >= 20}
             onClick={() => change({ questions: [...draft.questions, ""] })}
             className="flex h-10 cursor-pointer items-center gap-1 rounded-full bg-brand px-5 text-sm font-medium text-white transition hover:bg-brand-800"
           >
             <Add size="1.25rem" /> Add Question
           </button>
         </div>
+        {draft.questions.length === 0 && <p className="text-sm leading-tight font-light">Buyers have to answer these before they get a ticket.</p>}
         {draft.questions.map((question, i) => (
           <Text
             key={i}
             label={draft.questions.length > 1 ? `Question ${i + 1}` : "Question"}
             value={question}
             placeholder="Organisation"
+            maxLength={150}
             onText={(text) => setQuestion(i, text)}
             after={<button type="button" aria-label={`Remove question ${i + 1}`} onClick={() => change({ questions: draft.questions.filter((_, at) => at !== i) })} className="cursor-pointer p-4 text-[#7a7a7a] hover:text-danger"><Trash size="1.25rem" /></button>}
           />
         ))}
       </div>
+    </>
+  );
+}
+
+export function RegistrationFields({ draft, change }: StepProps) {
+  const group = useId();
+  return (
+    <>
+      <QuestionFields draft={draft} change={change} />
       <fieldset className="rounded-2xl bg-panel p-4">
         <legend className="float-left mb-4 text-base leading-none font-medium">Visibility</legend>
         <div className="clear-both flex flex-col gap-2">

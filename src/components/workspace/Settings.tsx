@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { categoryTabs, cities } from "@/components/categories";
+import { QuestionFields } from "@/components/create/fields";
 import { ImagePicker } from "@/components/ui/ImagePicker";
 import { Select, Text, TextArea, Toggle, When } from "@/components/ui/light-form";
 import { useAppDispatch } from "@/hooks/store";
@@ -17,7 +18,7 @@ import { cityOf } from "@/lib/eventDraft";
 import { live } from "@/lib/live";
 import { formatNaira } from "@/lib/money";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
-import type { ConviaEvent, EventFormat } from "@/types";
+import type { ConviaEvent, EventFormat, Registration } from "@/types";
 import { Breakdown } from "./Breakdown";
 import { CancelModal } from "./CancelModal";
 import { ticketTone } from "./Tickets";
@@ -28,6 +29,7 @@ const tabs = [
   { id: "details", label: "Event Details", intro: "Manage the information attendees see on your event page." },
   { id: "place", label: "Date & Location", intro: "Manage when and where your event takes place." },
   { id: "tickets", label: "Tickets", intro: "Manage how ticket sales behave for this event." },
+  { id: "registration", label: "Registration", intro: "Manage what people are asked when they get a ticket." },
   { id: "notifications", label: "Notifications", intro: "Manage automated notifications for this event." },
 ];
 
@@ -247,6 +249,20 @@ function Sales() {
   );
 }
 
+function Questions() {
+  const { event } = useWork().work;
+  const save = useSaveEvent();
+  const [form, setForm] = useState<Registration>(event.registration ?? { collectPhone: true, collectGender: false, detailsFrom: "buyer", questions: [] });
+  return (
+    <Form columns={false} onSave={() => save({ registration: { ...form, questions: [...new Set(form.questions.map((question) => question.trim()).filter(Boolean))] } })}>
+      <div className="flex max-w-[34rem] flex-col gap-6">
+        <QuestionFields draft={form} change={(next) => setForm({ ...form, ...next })} />
+        <p className="text-sm leading-tight font-light">Changes are for new buyers. Answers you already have are kept.</p>
+      </div>
+    </Form>
+  );
+}
+
 const notices = [
   { title: "Attendee Notifications", detail: "Messages sent to people attending.", items: ["Registration confirmation", "Ticket delivery", "Event reminder", "Event updates", "Cancellation notification"] },
   { title: "Organizer Notifications", detail: "Alerts sent to you and your team.", items: ["New registration", "Ticket sold", "Refund requested", "Event published", "Payout update"] },
@@ -286,7 +302,7 @@ function Notifications() {
   );
 }
 
-const screens: Record<string, () => ReactNode> = { "": General, details: Details, place: Place, tickets: Sales, notifications: Notifications };
+const screens: Record<string, () => ReactNode> = { "": General, details: Details, place: Place, tickets: Sales, registration: Questions, notifications: Notifications };
 
 export function Settings() {
   const { work, base } = useWork();

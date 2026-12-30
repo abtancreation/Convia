@@ -39,6 +39,7 @@ export type ConviaEvent = {
   link?: string;
   visibility?: "public" | "private";
   cancelled?: boolean;
+  registration?: Registration;
   /** Picture of the area around the venue. */
   map?: string;
 };
@@ -52,6 +53,8 @@ export type Attendee = {
   phone: string;
   /** Always optional. */
   gender: string;
+  /** Answers to the organizer's own questions, by question. */
+  answers?: Record<string, string>;
 };
 
 export type OrderStatus = "paid" | "pending" | "failed" | "refunded";
@@ -76,6 +79,9 @@ export type Order = OrderLines & {
 };
 
 export type EventFormat = "In-person" | "Virtual" | "Hybrid";
+
+/** What the organizer asks people at checkout, besides their name and email. */
+export type Registration = Pick<EventDraft, "collectPhone" | "collectGender" | "detailsFrom" | "questions">;
 
 /** What an organizer has filled in so far. Text stays as typed until the event is published. */
 export type EventDraft = {
@@ -131,6 +137,9 @@ export type Guest = {
   registeredAt: string;
   /** What this ticket cost, after any discount and before the service fee. */
   paid: number;
+  phone?: string;
+  gender?: string;
+  answers?: Record<string, string>;
   /** Unknown for real orders until checkout asks for it. */
   city?: string;
   source?: string;

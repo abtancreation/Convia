@@ -20,7 +20,7 @@ export type Placed = { reference: string; payAt: string | null; order?: Order };
 
 export async function createOrder({ tierId, coupon, ...input }: NewOrder): Promise<Placed> {
   if (live) {
-    const people = input.attendees.map(({ firstName, lastName, email, phone, gender }) => ({ name: `${firstName} ${lastName}`.trim(), email, phone: phone || undefined, gender: gender || undefined }));
+    const people = input.attendees.map(({ firstName, lastName, email, phone, gender, answers }) => ({ name: `${firstName} ${lastName}`.trim(), email, phone: phone || undefined, gender: gender || undefined, answers }));
     return api("orders", "POST", { event: input.eventSlug, ticketType: tierId, quantity: input.quantity, buyer: people[0], attendees: people, discount: coupon?.code });
   }
   const reference = `SAMPLE-${Date.now().toString(36).slice(-6).toUpperCase()}`;
