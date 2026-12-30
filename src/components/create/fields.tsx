@@ -1,5 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { useAppSelector } from "@/hooks/store";
+import { live } from "@/lib/live";
+import { includes, upgradeText } from "@/lib/plans";
 import { Add, Trash } from "iconsax-reactjs";
 import { useId } from "react";
 import { categoryTabs } from "@/components/categories";
@@ -123,7 +127,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 }
 
 /** What buyers are asked at checkout. Also used in the event's settings. */
-export function QuestionFields({ draft, change }: { draft: Registration; change: (next: Partial<Registration>) => void }) {
+export function QuestionFields({ draft, change, locked = false }: { draft: Registration; change: (next: Partial<Registration>) => void; /** The plan doesn't include new questions. */ locked?: boolean }) {
   const setQuestion = (index: number, text: string) => change({ questions: draft.questions.map((q, i) => (i === index ? text : q)) });
   return (
     <>
@@ -146,14 +150,15 @@ export function QuestionFields({ draft, change }: { draft: Registration; change:
           <h3 className="text-lg leading-none font-semibold">Additional questions</h3>
           <button
             type="button"
-            disabled={draft.questions.length >= 20}
+            disabled={locked || draft.questions.length >= 20}
             onClick={() => change({ questions: [...draft.questions, ""] })}
-            className="flex h-10 cursor-pointer items-center gap-1 rounded-full bg-brand px-5 text-sm font-medium text-white transition hover:bg-brand-800"
+            className="flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-brand px-5 text-sm whitespace-nowrap font-medium text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Add size="1.25rem" /> Add Question
           </button>
         </div>
-        {draft.questions.length === 0 && <p className="text-sm leading-tight font-light">Buyers have to answer these before they get a ticket.</p>}
+        {locked && <p className="text-sm leading-tight font-light">{upgradeText.questions} <Link href="/pricing" target="_blank" className="font-medium text-brand underline">See plans</Link></p>}
+        {!locked && draft.questions.length === 0 && <p className="text-sm leading-tight font-light">Buyers have to answer these before they get a ticket.</p>}
         {draft.questions.map((question, i) => (
           <Text
             key={i}
@@ -172,9 +177,11 @@ export function QuestionFields({ draft, change }: { draft: Registration; change:
 
 export function RegistrationFields({ draft, change }: StepProps) {
   const group = useId();
+  // Someone without an account yet starts on Free.
+  const plan = useAppSelector((state) => state.organizer.user?.plan ?? "free");
   return (
     <>
-      <QuestionFields draft={draft} change={change} />
+      <QuestionFields draft={draft} change={change} locked={live && !includes(plan, "questions")} />
       <fieldset className="rounded-2xl bg-panel p-4">
         <legend className="float-left mb-4 text-base leading-none font-medium">Visibility</legend>
         <div className="clear-both flex flex-col gap-2">

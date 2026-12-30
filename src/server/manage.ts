@@ -10,6 +10,8 @@ import { tidyQuestions, type Details } from "./events";
 import { imageUrl, saveImage } from "./images";
 import { announceChange, guestInput, inviteGuests } from "./messages";
 import { cancelPayout, COOLING_MINUTES, requestPayout } from "./payouts";
+import { needPin } from "./pins";
+import { needPlan, planOfEvent } from "./plans";
 import { Problem } from "./problem";
 import { cancelEvent } from "./refunds";
 
@@ -42,7 +44,7 @@ const changeInput = z.discriminatedUnion("do", [
   guestInput.extend({ do: z.literal("guests.invite") }),
   z.object({ do: z.literal("muted.set"), muted: z.array(z.enum(optional)).max(optional.length) }),
   z.object({ do: z.literal("event.cancel"), reason: named(140) }),
-  z.object({ do: z.literal("payout.request"), amount: z.int().min(1).max(10_000_000_000), accountId: id, agreed: z.boolean().optional() }),
+  z.object({ do: z.literal("payout.request"), amount: z.int().min(1).max(10_000_000_000), accountId: id, agreed: z.boolean().optional(), pin: z.string().max(10).optional() }),
   z.object({ do: z.literal("payout.cancel"), id: z.string().max(40) }),
 ]);
 type Change = z.output<typeof changeInput>;
@@ -80,6 +82,7 @@ export async function changeEvent(db: Db, user: { id: string }, slug: string, gi
     return done;
   }
   if (change.do === "payout.request") {
+    await needPin(db, user.id, change.pin);
     await requestPayout(db, { eventId: event.id, bankAccountId: change.accountId, amount: change.amount * 100, userId: user.id, wait: COOLING_MINUTES, agreed: change.agreed });
     await note(db, event.id, user.id, "Withdrawal requested", `₦${change.amount.toLocaleString("en-NG")}`);
     return done;
@@ -109,6 +112,7 @@ export async function changeEvent(db: Db, user: { id: string }, slug: string, gi
       invited = await inviteGuests(t, now, user.id, change);
       return note(t, event.id, user.id, "Guests invited", `${invited.toLocaleString("en-NG")} ${invited === 1 ? "person" : "people"}`);
     }
+    await checkPlan(t, now, change);
     const [text, detail] = await apply(t, now, change, { ...pictures, hosts });
     if (text) await note(t, event.id, user.id, text, detail);
   });
@@ -122,6 +126,18 @@ async function pictureId(db: Db, userId: string, given: string | undefined, now:
   if (!given) return undefined;
   if (given.startsWith("data:")) return saveImage(db, userId, given);
   return now && given === imageUrl(now) ? now : undefined;
+}
+
+/** Stops new things the organizer's plan doesn't include. What is already there can still be changed. */
+async function checkPlan(t: Tx, event: Managed, change: Change): Promise<void> {
+  const count = async (sql: string) => (await one<{ n: number }>(t, `select count(*)::int as n from ${sql}`, [event.id]))!.n;
+  if (change.do === "ticket.save" && !change.id) needPlan(await planOfEvent(t, event.id), "ticketTypes", await count("ticket_types where event_id = $1"));
+  if (change.do === "entry.save" && !change.id) needPlan(await planOfEvent(t, event.id), "entryPoints", await count("entry_points where event_id = $1 and removed_at is null"));
+  if (change.do === "discount.save" && !change.id) needPlan(await planOfEvent(t, event.id), "discounts");
+  if (change.do === "event.save" && change.registration) {
+    const before = new Set(event.details.registration?.questions);
+    if (tidyQuestions(change.registration.questions).some((question) => !before.has(question))) needPlan(await planOfEvent(t, event.id), "questions");
+  }
 }
 
 type Saved = { coverId?: string; wideId?: string; hosts?: Details["hosts"] };

@@ -3,6 +3,7 @@ import { sha256 } from "./codes";
 import { settleOrder } from "./orders";
 import { payoutUpdated } from "./payouts";
 import type { Paystack } from "./paystack";
+import { settlePlan } from "./plans";
 import { refundUpdated } from "./refunds";
 
 /** Saves a message from Paystack so it can't be lost. False means we had it already. */
@@ -40,7 +41,7 @@ async function act(db: Db, pay: Paystack, { type, payload }: Message) {
       // The message only tells us to look. What was paid comes from asking Paystack directly.
       const payment = await pay.findPayment(text("reference"));
       if (!payment) throw new Error("Paystack doesn’t know this payment yet.");
-      await settleOrder(db, payment);
+      await (payment.reference.startsWith("PLN-") ? settlePlan(db, payment) : settleOrder(db, payment));
       return;
     }
     case "transfer.success":

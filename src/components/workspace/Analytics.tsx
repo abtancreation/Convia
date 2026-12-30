@@ -5,10 +5,13 @@ import { useMemo, useState } from "react";
 import { useWork } from "@/hooks/useWork";
 import { analyze, type Period, type Share } from "@/lib/analytics";
 import { downloadCsv } from "@/lib/download";
+import { live } from "@/lib/live";
+import { includes, upgradeText } from "@/lib/plans";
 import { formatCompactNaira } from "@/lib/money";
 import { toCsv } from "@/lib/workspace";
 import { AreaChart } from "./AreaChart";
 import { Breakdown } from "./Breakdown";
+import { UpgradeLink } from "./PlanGate";
 import { card, cardTitle, copyEventLink, Empty, Metrics, PageHeader, smallBrand, wideBrand } from "./ui";
 
 const periods: Record<Period, string> = { "7": "Last 7 days", "30": "Last 30 days", all: "All time" };
@@ -42,13 +45,15 @@ function Bars({ items, measure }: { items: Share[]; measure: Measure }) {
 }
 
 export function Analytics() {
-  const { work, now, slug, base } = useWork();
+  const { work, now, slug, base, plan, boss } = useWork();
+  /** Free shows the totals of all time. The rest is part of Pro. */
+  const full = !live || includes(plan, "analytics");
   const over = now > new Date(work.event.salesEndAt).getTime();
   const [chosen, setChosen] = useState<Period | null>(null);
   const [sales, setSales] = useState<Measure>("revenue");
   const [audience, setAudience] = useState<Measure>("sold");
   // An event that has finished selling has nothing in the last 30 days.
-  const period = chosen ?? (over ? "all" : "30");
+  const period = !full ? "all" : (chosen ?? (over ? "all" : "30"));
   const data = useMemo(() => analyze(work, period, now), [work, period, now]);
   const back = { href: `${base}/more`, label: "Back to More" };
 
@@ -76,10 +81,10 @@ export function Analytics() {
   return (
     <>
       <PageHeader title="Analytics" back={back}>
-        <select aria-label="Period" value={period} onChange={(event) => setChosen(event.target.value as Period)} className="h-9 cursor-pointer rounded-full bg-white px-4 text-sm font-medium">
+        {full && <><select aria-label="Period" value={period} onChange={(event) => setChosen(event.target.value as Period)} className="h-9 cursor-pointer rounded-full bg-white px-4 text-sm font-medium">
           {Object.entries(periods).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
-        <button type="button" onClick={save} className={smallBrand}>Export Report</button>
+        <button type="button" onClick={save} className={smallBrand}>Export Report</button></>}
       </PageHeader>
       <Metrics
         className="mt-8 lg:mt-4"
@@ -90,7 +95,18 @@ export function Analytics() {
           { label: "Conversion Rate", value: data.conversion === null ? "—" : `${data.conversion.toFixed(1)}%`, hint: data.conversion === null ? "Page visits aren’t tracked yet" : `of ${count(data.visits)} page visits`, tone: "orange" },
         ]}
       />
-      <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-4">
+      {!full && (
+        <>
+          <section className={`${card} mt-4 flex flex-col items-center gap-4 py-12 text-center lg:mt-6`}>
+            <span className="flex size-14 items-center justify-center rounded-full bg-[#fff6ef] text-[#b34d05]"><StatusUp size="1.75rem" /></span>
+            <h2 className="text-2xl leading-tight font-bold">See what drives your sales</h2>
+            <p className="max-w-md leading-snug font-light">{upgradeText.analytics}</p>
+            <div className="w-full max-w-xs"><UpgradeLink feature="analytics" boss={boss} className={wideBrand} /></div>
+          </section>
+          <div className="mt-4 lg:mt-6"><Breakdown columns /></div>
+        </>
+      )}
+      {full && <><div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-4">
         <section className={card}>
           <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <h2 className="text-xl leading-none font-bold lg:text-2xl">Sales Performance</h2>
@@ -123,7 +139,7 @@ export function Analytics() {
             {data.sources.length === 0 && <li className="py-4 font-light text-[#5c5c5c]">No sales in this period.</li>}
           </ul>
         </section>
-      </div>
+      </div></>}
     </>
   );
 }

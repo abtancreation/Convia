@@ -115,6 +115,7 @@ describe.skipIf(!url)("accounts and events with a database", () => {
 
   it("publishes an event people can find, and keeps private ones out of the list", async () => {
     const { user } = await newOrganizer();
+    await db.query("update organizations set plan = 'business' where id = (select organization_id from members where user_id = $1)", [user.id]);
     const event = await publishEvent(db, user, draft({ cover: pixel }));
     expect(event).toMatchObject({ city: "Lagos", tiers: [{ name: "Regular", price: 5000, remaining: 50 }], organizer: { name: "Ada" } });
     expect(event.poster).toMatch(/^\/api\/images\//);
@@ -131,6 +132,7 @@ describe.skipIf(!url)("accounts and events with a database", () => {
   it("gives every event its own address, also when several arrive together", async () => {
     const { user } = await newOrganizer();
     const same = draft();
+    await db.query("update organizations set plan = 'business' where id = (select organization_id from members where user_id = $1)", [user.id]);
     const made = await Promise.all(Array.from({ length: 4 }, () => publishEvent(db, user, same)));
     expect(new Set(made.map((e) => e.slug)).size).toBe(4);
   });

@@ -1,19 +1,20 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { Next } from "../lib/next";
 import { newToken } from "./codes";
 import { Problem } from "./problem";
 
 export type GoogleApp = { id: string; secret: string; /** Only for tests: stands in for Google. */ url?: string };
 /** Kept in the visitor's browser between leaving for Google and coming back. */
-export type Trip = { state: string; nonce: string; verifier: string; publish: boolean };
+export type Trip = { state: string; nonce: string; verifier: string; next: Next };
 export type GoogleUser = { googleId: string; email: string; name: string; /** Google runs this mailbox, so nobody else can be using the address. */ sure: boolean };
 
 const back = (site: string) => `${site}/api/account/google/callback`;
 const failed = () => new Problem("Google didn’t sign you in. Please try again.", 400);
 
 /** Where to send someone who wants to sign in with Google. */
-export function startTrip(app: GoogleApp, site: string, publish: boolean): { url: string; trip: Trip } {
-  const trip = { state: newToken(), nonce: newToken(), verifier: newToken(), publish };
+export function startTrip(app: GoogleApp, site: string, next: Next): { url: string; trip: Trip } {
+  const trip = { state: newToken(), nonce: newToken(), verifier: newToken(), next };
   const url = new URL(app.url ? `${app.url}/auth` : "https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: app.id, redirect_uri: back(site), response_type: "code", scope: "openid email profile", state: trip.state, nonce: trip.nonce,

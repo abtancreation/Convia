@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Role } from "../lib/access";
+import type { Plan } from "../lib/plans";
 import { cities } from "../lib/cities";
 import { TERMS_VERSION } from "../lib/terms";
 import { createSteps, draftToEvent, stepError } from "../lib/eventDraft";
@@ -8,6 +9,7 @@ import { many, one, tx, type Db, type Runner } from "./db";
 import { imageUrl, saveImage } from "./images";
 import { limit } from "./limits";
 import { allowances } from "./payouts";
+import { needPlan, planOf, planSql } from "./plans";
 import { Problem } from "./problem";
 
 const text = (most: number) => z.string().max(most);
@@ -38,7 +40,7 @@ export type Details = Pick<ConviaEvent, "subtitle" | "description" | "venue" | "
 export const tidyQuestions = (questions: string[]) => [...new Set(questions.map((question) => question.trim()).filter(Boolean))];
 
 /** Pages that share an address with events in the workspace. */
-const reserved = ["team", "profile"];
+const reserved = ["team", "profile", "plan"];
 
 const themes: CardTheme[] = ["yellow", "orange", "pink", "lime", "purple"];
 const themeFor = (slug: string) => themes[[...slug].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % themes.length];
@@ -56,6 +58,7 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
   const org = await one<{ organization_id: string }>(db, "select organization_id from members where user_id = $1 and event_ids is null and role in ('owner', 'admin', 'manager') order by role = 'owner' desc limit 1", [user.id]);
   if (!org) throw new Problem("You can’t publish events for this organizer.", 403);
 
+  if (tidyQuestions(draft.questions).length) needPlan(await planOf(db, org.organization_id), "questions");
   const coverId = draft.cover ? await saveImage(db, user.id, draft.cover) : undefined;
   for (let attempt = 0; attempt < 5; attempt++) {
     const base = draftToEvent(draft, user.name, cities);
@@ -67,6 +70,10 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
       registration: event.registration,
     };
     const saved = await tx(db, async (t) => {
+      // One at a time, so two quick taps can't publish more events than the plan has.
+      await t.query("select 1 from organizations where id = $1 for update", [org.organization_id]);
+      const running = await one<{ n: number }>(t, "select count(*)::int as n from events where organization_id = $1 and status = 'published' and ends_at > now()", [org.organization_id]);
+      needPlan(await planOf(t, org.organization_id), "events", running!.n);
       const row = await one<{ id: string }>(
         t, "insert into events (organization_id, slug, title, details, starts_at, ends_at, status, visibility, terms_version) values ($1, $2, $3, $4, $5, $6, 'published', $7, $8) on conflict (slug) do nothing returning id",
         [org.organization_id, event.slug, event.title, details, event.startsAt, event.endsAt, draft.visibility, TERMS_VERSION]);
@@ -81,12 +88,12 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
 }
 
 type EventRow = {
-  id: string; organization_id: string; payout_schedule: PayoutSchedule; slug: string; title: string; details: Details; starts_at: Date; ends_at: Date; status: string; visibility: "public" | "private"; sales_paused: boolean; muted: string[];
+  id: string; organization_id: string; plan: Plan; payout_schedule: PayoutSchedule; slug: string; title: string; details: Details; starts_at: Date; ends_at: Date; status: string; visibility: "public" | "private"; sales_paused: boolean; muted: string[];
   cancelled_at: Date | null; cancel_reason: string | null; organizer: string; photo_id: string | null; registered: number;
   types: { id: string; name: string; description: string; price: number; total: number; held: number; sold: number; sales_start: string; sales_end: string; active: boolean; per_person: number | null }[];
 };
 
-const select = `select e.*, o.name as organizer, o.payout_schedule,
+const select = `select e.*, o.name as organizer, o.payout_schedule, ${planSql} as plan,
     (select u.photo_id from members m join users u on u.id = m.user_id where m.organization_id = o.id and m.role = 'owner' limit 1) as photo_id,
     (select coalesce(sum(sold), 0)::int from ticket_types where event_id = e.id) as registered,
     (select coalesce(json_agg(t order by t.price, t.name), '[]') from ticket_types t where t.event_id = e.id) as types
@@ -169,7 +176,7 @@ async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
     })),
     // Rounded down, so nobody is offered money that isn't there.
     money: of(money, row.id).map((m) => ({ available: Math.floor(m.available / 100), later: Math.floor(m.later / 100), debt: Math.ceil(m.debt / 100) }))[0],
-    team: row.organization_id, schedule: row.payout_schedule,
+    team: row.organization_id, plan: row.plan, schedule: row.payout_schedule,
     invites: of(invites, row.id).map(({ sent, joined }) => ({ sent, joined }))[0] ?? { sent: 0, joined: 0 },
     views: {}, muted: row.muted, salesPaused: row.sales_paused, at: clock!.now.toISOString(),
     // Always present, so a change also clears what it should.

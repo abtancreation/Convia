@@ -12,6 +12,7 @@ import { readCover } from "@/lib/cover";
 import { live } from "@/lib/live";
 import { saveProfile } from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
+import { PinModal } from "./PinModal";
 
 const noPasswords = { current: "", next: "", again: "" };
 
@@ -21,6 +22,7 @@ export function Profile() {
   const [form, setForm] = useState({ name: user.name, email: user.email, phone: user.phone ?? "", photo: user.photo ?? "" });
   const [passwords, setPasswords] = useState(noPasswords);
   const [error, setError] = useState("");
+  const [pinOpen, setPinOpen] = useState(false);
   const change = (next: Partial<typeof form>) => setForm({ ...form, ...next });
   const changing = Boolean(passwords.current || passwords.next || passwords.again);
 
@@ -81,11 +83,19 @@ export function Profile() {
                 <Text label="Confirm new password" type="password" autoComplete="new-password" required={false} value={passwords.again} placeholder="Type it again" onText={(again) => setPasswords({ ...passwords, again })} />
               </>
             )}
+            {live && (
+              <div className="border-t border-line pt-6">
+                <h2 className="text-xl leading-none font-semibold">Payout PIN</h2>
+                <p className="mt-2 text-sm leading-snug font-light text-[#5c5c5c]">{user.pin ? "You type it to withdraw money and to change payout settings." : "Create 4 digits that protect your withdrawals and bank account."}</p>
+                <button type="button" onClick={() => setPinOpen(true)} className="mt-4 h-10 cursor-pointer rounded-full border border-brand-200 px-5 text-sm font-medium text-brand transition hover:bg-brand-50">{user.pin ? "Change PIN" : "Create PIN"}</button>
+              </div>
+            )}
           </section>
         </div>
         {error && <p role="alert" className="mt-6 font-medium text-danger">{error}</p>}
         <button type="submit" className="mt-8 h-14 w-full cursor-pointer rounded-full bg-brand font-medium text-white transition hover:bg-brand-800 lg:w-60">Save Changes</button>
       </form>
+      {pinOpen && <PinModal onClose={() => setPinOpen(false)} onDone={() => setPinOpen(false)} />}
     </main>
   );
 }

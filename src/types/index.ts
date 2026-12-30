@@ -1,4 +1,5 @@
 import type { Role } from "../lib/access";
+import type { Plan } from "../lib/plans";
 
 export type TicketTier = {
   id: string;
@@ -116,7 +117,7 @@ export type EventDraft = {
   visibility: "public" | "private";
 };
 
-export type User = { name: string; email: string; phone?: string; /** Data URL until uploads are connected. */ photo?: string; /** Signs in with Google and has no password. */ passwordless?: true };
+export type User = { name: string; email: string; phone?: string; /** Data URL until uploads are connected. */ photo?: string; /** Signs in with Google and has no password. */ passwordless?: true; /** Has set a payout PIN. */ pin?: true; /** The plan of the events they own. */ plan?: Plan };
 
 export type TicketType = {
   id: string;
@@ -199,7 +200,7 @@ export type Payout = {
 
 export type TeamMember = { id: string; name: string; email: string; role: Role; /** Null means every event. */ events: string[] | null; you: boolean; photo?: string };
 export type Team = {
-  id: string; name: string; role: Role;
+  id: string; name: string; role: Role; plan: Plan;
   members: TeamMember[];
   invites: { id: string; email: string; role: Role; events: string[] | null }[];
   /** Events someone's access can be limited to. */
@@ -230,6 +231,8 @@ export type WorkspaceEvent = {
   /** What this person may do here, and whose event it is. Only for real events. */
   role?: Role;
   team?: string;
+  /** The plan of the organizer it belongs to. */
+  plan?: Plan;
   schedule?: PayoutSchedule;
   /** People invited by email, and how many of them got a ticket. */
   invites?: { sent: number; joined: number };

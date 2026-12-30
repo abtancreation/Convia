@@ -15,7 +15,9 @@ import { useWork } from "@/hooks/useWork";
 import { formatCardDate, formatCardTime, formatDay, fromParts, toParts } from "@/lib/dates";
 import { cityOf } from "@/lib/eventDraft";
 import { formatNaira } from "@/lib/money";
+import { live } from "@/lib/live";
 import { optional } from "@/lib/notices";
+import { includes } from "@/lib/plans";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { ConviaEvent, EventFormat, Registration } from "@/types";
 import { Breakdown } from "./Breakdown";
@@ -250,13 +252,13 @@ function Sales() {
 }
 
 function Questions() {
-  const { event } = useWork().work;
+  const { work: { event }, plan } = useWork();
   const save = useSaveEvent();
   const [form, setForm] = useState<Registration>(event.registration ?? { collectPhone: true, collectGender: false, detailsFrom: "buyer", questions: [] });
   return (
     <Form columns={false} onSave={() => save({ registration: { ...form, questions: [...new Set(form.questions.map((question) => question.trim()).filter(Boolean))] } })}>
       <div className="flex max-w-[34rem] flex-col gap-6">
-        <QuestionFields draft={form} change={(next) => setForm({ ...form, ...next })} />
+        <QuestionFields draft={form} change={(next) => setForm({ ...form, ...next })} locked={live && !includes(plan, "questions")} />
         <p className="text-sm leading-tight font-light">Changes are for new buyers. Answers you already have are kept.</p>
       </div>
     </Form>

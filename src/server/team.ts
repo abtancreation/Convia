@@ -7,6 +7,7 @@ import { many, one, tx, type Db } from "./db";
 import { imageUrl } from "./images";
 import { limit } from "./limits";
 import type { Mailer } from "./mail";
+import { needPlan, planOf } from "./plans";
 import { Problem } from "./problem";
 
 const DAYS = 7;
@@ -31,7 +32,7 @@ export async function readTeam(db: Db, userId: string, team?: string): Promise<T
     many<{ id: string; name: string; role: Role }>(db, "select o.id, o.name, m.role from members m join organizations o on o.id = m.organization_id where m.user_id = $1 and o.id <> $2 order by m.role = 'owner' desc, o.name", [userId, boss.id]),
   ]);
   return {
-    id: boss.id, name: boss.name, role: boss.role, events, others,
+    id: boss.id, name: boss.name, role: boss.role, plan: await planOf(db, boss.id), events, others,
     members: members.map((row) => ({ id: row.id, name: row.name, email: row.email, role: row.role, events: row.event_ids, you: row.id === userId, ...(row.photo_id && { photo: imageUrl(row.photo_id) }) })),
     invites: invites.map((row) => ({ id: row.id, email: row.email, role: row.role, events: row.event_ids })),
   };
@@ -52,6 +53,9 @@ async function checkAccess(db: Db, boss: { id: string; role: Role }, role: Role,
 export async function invite(db: Db, mail: Mailer, user: User, input: unknown, site: string): Promise<{ link: string; emailed: boolean }> {
   const given = z.object({ ...access, email: z.email("Check the email address.").max(200).toLowerCase() }).parse(input);
   const boss = await bossOf(db, user.id, given.team);
+  const plan = await planOf(db, boss.id);
+  needPlan(plan, "team");
+  if (given.events && given.role !== "admin") needPlan(plan, "teamByEvent");
   const events = await checkAccess(db, boss, given.role, given.events);
   await limit(db, `team:${boss.id}`, 40, 60);
   if (await one(db, "select 1 from members m join users u on u.id = m.user_id where m.organization_id = $1 and u.email = $2", [boss.id, given.email])) throw new Problem("They are already on your team.", 409);

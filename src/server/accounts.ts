@@ -1,11 +1,13 @@
 import { randomBytes, randomInt, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { z } from "zod";
+import type { Plan } from "../lib/plans";
 import { newToken, sha256 } from "./codes";
 import { one, tx, type Db, type Runner, type Tx } from "./db";
 import type { GoogleUser } from "./google";
 import { imageUrl, saveImage } from "./images";
 import { limit } from "./limits";
 import type { Mailer } from "./mail";
+import { planSql } from "./plans";
 import { Problem } from "./problem";
 
 export const SESSION_DAYS = 30;
@@ -16,7 +18,7 @@ const email = z.email("Check your email address.").max(200).toLowerCase();
 const name = z.string().trim().min(1).max(60);
 const password = z.string().min(8, "Use at least 8 characters.").max(200);
 
-export type Account = { id: string; name: string; email: string; phone?: string; photo?: string; /** Signs in with Google only. */ passwordless?: true };
+export type Account = { id: string; name: string; email: string; phone?: string; photo?: string; /** Signs in with Google only. */ passwordless?: true; /** Has set a payout PIN. */ pin?: true; /** The plan of the events they own. */ plan: Plan };
 
 // About 60 ms and 32 MB for each guess, which makes a stolen list of passwords very slow to crack.
 const cost: ScryptOptions = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -27,7 +29,7 @@ export async function hashPassword(text: string): Promise<string> {
   const salt = randomBytes(16);
   return `scrypt.15.${salt.toString("base64url")}.${(await stretch(text, salt)).toString("base64url")}`;
 }
-async function rightPassword(text: string, saved: string): Promise<boolean> {
+export async function rightPassword(text: string, saved: string): Promise<boolean> {
   const [, , salt, key] = saved.split(".");
   const real = Buffer.from(key, "base64url");
   return timingSafeEqual(real, await stretch(text, Buffer.from(salt, "base64url")));
@@ -122,17 +124,19 @@ export async function logIn(db: Db, input: unknown, ip: string): Promise<{ user:
 
 export const logOut = (db: Runner, session: string) => db.query("delete from sessions where token_hash = $1", [sha256(session)]);
 
-type Row = { id: string; name: string; email: string; phone: string | null; photo_id: string | null; passwordless: boolean };
-const toAccount = (row: Row): Account => ({ id: row.id, name: row.name, email: row.email, ...(row.phone && { phone: row.phone }), ...(row.photo_id && { photo: imageUrl(row.photo_id) }), ...(row.passwordless && { passwordless: true }) });
+type Row = { id: string; name: string; email: string; phone: string | null; photo_id: string | null; passwordless: boolean; pin: boolean; plan: Plan | null };
+const columns = `u.id, u.name, u.email, u.phone, u.photo_id, u.password_hash is null as passwordless, u.payout_pin_hash is not null as pin,
+  (select ${planSql} from organizations o join members m on m.organization_id = o.id where m.user_id = u.id and m.role = 'owner' limit 1) as plan`;
+const toAccount = (row: Row): Account => ({ id: row.id, name: row.name, email: row.email, ...(row.phone && { phone: row.phone }), ...(row.photo_id && { photo: imageUrl(row.photo_id) }), ...(row.passwordless && { passwordless: true }), ...(row.pin && { pin: true }), plan: row.plan ?? "free" });
 
 async function getAccount(db: Runner, id: string): Promise<Account | null> {
-  const row = await one<Row>(db, "select id, name, email, phone, photo_id, password_hash is null as passwordless from users where id = $1", [id]);
+  const row = await one<Row>(db, `select ${columns} from users u where u.id = $1`, [id]);
   return row ? toAccount(row) : null;
 }
 
 export async function whoIs(db: Runner, session: string | undefined): Promise<Account | null> {
   if (!session) return null;
-  const row = await one<Row>(db, "select u.id, u.name, u.email, u.phone, u.photo_id, u.password_hash is null as passwordless from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()", [sha256(session)]);
+  const row = await one<Row>(db, `select ${columns} from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()`, [sha256(session)]);
   return row ? toAccount(row) : null;
 }
 

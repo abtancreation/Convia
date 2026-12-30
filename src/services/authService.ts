@@ -58,3 +58,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
 export async function resetPassword(password: string, key: string): Promise<void> {
   if (live) await api("account/reset", "PUT", { key, password });
 }
+
+/** Emails the code that is needed to create or change the payout PIN. */
+export const startPin = () => api<{ ok: true }>("account/pin", "POST", {});
+export const savePin = (code: string, pin: string) => api<User>("account/pin", "PUT", { code, pin });

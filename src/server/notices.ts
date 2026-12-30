@@ -57,3 +57,15 @@ export async function emailPayoutDone(db: Db, mail: Mailer, payoutId: string, si
     button: { label: "See my payouts", url: `${site}/workspace/${payout.slug}/payouts` },
   }, `payout-${payout.status}-${payout.reference}`);
 }
+
+/** Something about how someone gets in or pays out has changed. */
+export async function emailSecurity(db: Db, mail: Mailer, { user: id, title, text }: Record<string, string>, site: string): Promise<void> {
+  const user = await one<{ name: string; email: string }>(db, "select name, email from users where id = $1", [id]);
+  if (user) await mail({ to: user.email, subject: title, lines: [`Hi ${user.name}. ${text}`], button: { label: "Open my profile", url: `${site}/workspace/profile` }, note: "If this wasn’t you, change your password and contact us straight away." });
+}
+
+/** Confirms a change to payout settings to the owner, whoever on the team made it. */
+export async function emailMoney(db: Db, mail: Mailer, { org, text }: Record<string, string>, site: string): Promise<void> {
+  const owner = await one<{ name: string; email: string }>(db, "select u.name, u.email from members m join users u on u.id = m.user_id where m.organization_id = $1 and m.role = 'owner' limit 1", [org]);
+  if (owner) await mail({ to: owner.email, subject: "Your payout settings changed", lines: [`Hi ${owner.name}. ${text}`, "The change was confirmed with a payout PIN."], button: { label: "Open my workspace", url: `${site}/workspace` }, note: "If this wasn’t you or your team, change your password and contact us straight away." });
+}

@@ -17,7 +17,7 @@ function random(length: number): string {
 /** "CNV-7K2M-Q9XD": printed on the ticket, and typed at the door if the QR won't scan. */
 export const newTicketId = () => `CNV-${random(4)}-${random(4)}`;
 /** Order, refund and payout references. Paystack wants at least 16 characters. */
-export const newReference = (kind: "ORD" | "RFD" | "PAY") => `${kind}-${random(16)}`;
+export const newReference = (kind: "ORD" | "RFD" | "PAY" | "PLN") => `${kind}-${random(16)}`;
 export const newToken = () => randomBytes(32).toString("base64url");
 
 export const sha256 = (text: string) => createHash("sha256").update(text).digest();

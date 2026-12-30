@@ -18,6 +18,7 @@ import { balance, banks, maskAccount, nextPayoutId, PAYOUT_HOURS, payoutStatus, 
 import { confirmAccount, listBanks, removeAccount, saveSchedule, startAccount } from "@/services/workspaceService";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { BankAccount, Payout, PayoutSchedule, PayoutStatus } from "@/types";
+import { PinModal } from "./PinModal";
 import { Chip, type ChipTone, Modal, smallBrand, wideBrand, wideSoft } from "./ui";
 
 /** The accounts of this event's own team. Someone can belong to several. */
@@ -43,7 +44,7 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
   const accounts = useAccounts();
   const { boss } = useWork();
   const { available } = balance(work, now);
-  const [step, setStep] = useState<"amount" | "confirm" | "done">("amount");
+  const [step, setStep] = useState<"amount" | "confirm" | "pin" | "done">("amount");
   const [text, setText] = useState(start ? String(Math.min(start, available)) : "");
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const [error, setError] = useState("");
@@ -70,23 +71,22 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
     setError(problem);
     if (!problem) setStep("confirm");
   }
-  async function confirm() {
+  /** `pin` is only for real money. */
+  async function confirm(pin?: string): Promise<string | null> {
     const next = nextPayoutId(work.payouts);
     const failed = await save(
-      { do: "payout.request", amount, accountId, agreed: early ? agreed : undefined },
+      { do: "payout.request", amount, accountId, agreed: early ? agreed : undefined, pin },
       workspaceActions.payoutRequested({ slug, payout: { id: next, amount, fee, account: account!, status: "pending", requestedAt: new Date().toISOString() } }),
     );
-    if (failed) {
-      setError(failed);
-      setStep("amount");
-      return;
-    }
+    if (failed) return failed;
     if (!live) setId(next);
     setStep("done");
+    return null;
   }
   const arrival = <Tile label="Estimated arrival">{PAYOUT_HOURS} hours</Tile>;
   const big = "flex items-baseline gap-3 border-b border-line pb-3 text-4xl leading-none font-light";
 
+  if (step === "pin") return <PinModal intro={`To send ${naira(amount - fee)} to ${account.bank} •••• ${account.last4}.`} action="Withdraw" run={confirm} onClose={onClose} />;
   if (step === "done") {
     return (
       <Modal key="done" title="Withdrawal Requested" intro={`Your withdrawal of ${naira(amount)} has been submitted.`} onClose={onClose}>
@@ -115,7 +115,7 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
             <span>If this event is cancelled, I will pay this money back so buyers can be refunded, as the <Link href="/terms" target="_blank" className="font-medium underline">terms</Link> say.</span>
           </label>
         )}
-        <div className="mt-8 grid grid-cols-[2fr_3fr] gap-4"><button type="button" className={wideSoft} onClick={() => setStep("amount")}>Go Back</button><button type="button" disabled={busy || (early && !agreed)} className={wideBrand} onClick={confirm} aria-label="Confirm Withdrawal">{busy ? "Sending…" : "Confirm"}</button></div>
+        <div className="mt-8 grid grid-cols-[2fr_3fr] gap-4"><button type="button" className={wideSoft} onClick={() => setStep("amount")}>Go Back</button><button type="button" disabled={busy || (early && !agreed)} className={wideBrand} onClick={() => (live ? setStep("pin") : void confirm())} aria-label="Confirm Withdrawal">{busy ? "Sending…" : "Confirm"}</button></div>
       </Modal>
     );
   }
@@ -201,6 +201,7 @@ function RealBankModal({ account, onClose }: { account?: BankAccount; onClose: (
   const [list, setList] = useState<{ code: string; name: string }[]>([]);
   const [number, setNumber] = useState("");
   const [bank, setBank] = useState("");
+  const [asking, setAsking] = useState(false);
   const [check, setCheck] = useState<{ id: string; name: string } | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -227,7 +228,14 @@ function RealBankModal({ account, onClose }: { account?: BankAccount; onClose: (
   };
   const start = run(async () => {
     if (!/^\d{10}$/.test(number)) throw new Error("A Nigerian account number has 10 digits.");
-    setCheck(await startAccount(number, bank, account?.id, work.team));
+    setAsking(true);
+  });
+  const look = (pin: string) => startAccount(number, bank, account?.id, work.team, pin).then((found) => { setCheck(found); setAsking(false); return null; }, (problem: Error) => {
+    // Only a problem with the PIN stays there; the others are about the account.
+    if (/PIN/.test(problem.message)) return problem.message;
+    setError(problem.message);
+    setAsking(false);
+    return null;
   });
   const confirm = run(async () => {
     dispatch(workspaceActions.moneySet(await confirmAccount(check!.id, code)));
@@ -236,6 +244,7 @@ function RealBankModal({ account, onClose }: { account?: BankAccount; onClose: (
   });
   const buttons = (label: string) => <div className="mt-2 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Cancel</button><button type="submit" disabled={busy} className={wideBrand}>{busy ? "Checking…" : label}</button></div>;
 
+  if (asking) return <PinModal intro="To change where your money goes." action="Continue" run={look} onClose={() => setAsking(false)} />;
   if (check) {
     return (
       <Modal key="code" title={title} intro="For your security, verify it’s you before we send money here." onClose={onClose}>
@@ -347,33 +356,30 @@ export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () =>
   const schedule = work.schedule ?? everyday;
   const name = useId();
   const [choice, setChoice] = useState(schedule);
-  const [busy, setBusy] = useState(false);
+  /** A change that waits for the PIN. */
+  const [asking, setAsking] = useState<{ intro: string; work: (pin: string) => ReturnType<typeof saveSchedule>; done: () => void } | null>(null);
 
-  /** Changes it at the backend first. True when that worked. */
-  async function change(work: () => ReturnType<typeof saveSchedule>, sample: UnknownAction): Promise<boolean> {
-    if (!live) {
-      dispatch(sample);
-      return true;
-    }
-    setBusy(true);
-    try {
-      dispatch(workspaceActions.moneySet(await work()));
-      return true;
-    } catch (problem) {
-      toast.error((problem as Error).message);
-      return false;
-    } finally {
-      setBusy(false);
-    }
+  function change(intro: string, work: (pin: string) => ReturnType<typeof saveSchedule>, sample: UnknownAction, done: () => void) {
+    if (live) return setAsking({ intro, work, done });
+    dispatch(sample);
+    done();
   }
-  async function remove(id: string) {
-    if (await change(() => removeAccount(id), workspaceActions.accountRemoved(id))) toast.success("Bank account removed");
+  const remove = (account: BankAccount) => change(`To remove ${maskAccount(account)}.`, (pin) => removeAccount(account.id, pin), workspaceActions.accountRemoved(account.id), () => toast.success("Bank account removed"));
+  function save() {
+    if (choice === schedule) return onClose();
+    change("To change your payout schedule.", (pin) => saveSchedule(choice, work.team, pin), workspaceActions.scheduleSet(choice), () => {
+      if (work.team) dispatch(workspaceActions.teamScheduleSet({ team: work.team, schedule: choice }));
+      toast.success("Payout settings saved");
+      onClose();
+    });
   }
-  async function save() {
-    if (!(await change(() => saveSchedule(choice, work.team), workspaceActions.scheduleSet(choice)))) return;
-    if (work.team) dispatch(workspaceActions.teamScheduleSet({ team: work.team, schedule: choice }));
-    toast.success("Payout settings saved");
-    onClose();
+  if (asking) {
+    return (
+      <PinModal
+        intro={asking.intro} onClose={() => setAsking(null)} onDone={() => { setAsking(null); asking.done(); }}
+        run={(pin) => asking.work(pin).then((money) => { dispatch(workspaceActions.moneySet(money)); return null; }, (problem: Error) => problem.message)}
+      />
+    );
   }
 
   return (
@@ -383,7 +389,7 @@ export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () =>
           <li key={account.id} className="rounded-lg bg-panel p-4">
             <div className="flex items-start justify-between gap-4">
               <p className="leading-tight font-medium"><span className="mb-2 block text-sm font-light text-[#5c5c5c]">Bank account</span>{maskAccount(account)}<span className="block">{account.name}</span></p>
-              <button type="button" aria-label={`Remove ${maskAccount(account)}`} disabled={busy} onClick={() => remove(account.id)} className="-m-2 cursor-pointer p-2 text-[#5c5c5c] hover:text-danger"><Trash size="1.25rem" /></button>
+              <button type="button" aria-label={`Remove ${maskAccount(account)}`} onClick={() => remove(account)} className="-m-2 cursor-pointer p-2 text-[#5c5c5c] hover:text-danger"><Trash size="1.25rem" /></button>
             </div>
             <button type="button" className={`${smallBrand} mt-3 ml-auto`} onClick={() => onEdit(account)}>Edit Bank Account</button>
           </li>
@@ -403,7 +409,7 @@ export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () =>
       </fieldset>
       <div className="mt-8 grid grid-cols-2 gap-4">
         <button type="button" className={wideSoft} onClick={onClose}>Cancel</button>
-        <button type="button" disabled={busy} className={wideBrand} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+        <button type="button" className={wideBrand} onClick={save}>Save</button>
       </div>
     </Modal>
   );

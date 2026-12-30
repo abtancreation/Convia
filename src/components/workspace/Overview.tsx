@@ -13,10 +13,12 @@ import { listActivity, listNotices, listOrders, percent } from "@/lib/workspace"
 import { Breakdown } from "./Breakdown";
 import { HostsModal } from "./HostsModal";
 import { InviteModal } from "./InviteModal";
+import { PlanTag, usePlanGate } from "./PlanGate";
 import { card, cardTitle, EventLink, Metrics, PageHeader, previewPath, small, smallBlack, smallWhite, Table } from "./ui";
 
 export function Overview() {
-  const { work, now, summary, base, edits } = useWork();
+  const { work, now, summary, base, edits, plan, boss } = useWork();
+  const { has, allow, gate } = usePlanGate(plan, boss);
   const [open, setOpen] = useState<"invite" | "hosts" | null>(null);
   const { sent, joined } = work.invites ?? { sent: 0, joined: 0 };
   const ended = new Date(work.event.endsAt ?? work.event.startsAt).getTime() < now;
@@ -61,7 +63,7 @@ export function Overview() {
                 <h2 className="text-xl leading-none font-medium">Invite Guest</h2>
                 <p className="mt-2 text-sm leading-none font-light">Invite contacts and past guests by email.</p>
               </div>
-              {edits && !work.cancelled && !ended && <button type="button" onClick={() => setOpen("invite")} className={smallBlack}><Add size="1rem" /> Invite Guest</button>}
+              {edits && !work.cancelled && !ended && <button type="button" onClick={() => allow("invites", () => setOpen("invite"))} className={smallBlack}><Add size="1rem" /> Invite Guest{!has("invites") && <PlanTag feature="invites" />}</button>}
             </div>
             <div className="bg-line px-6 py-3 text-[#545454]">
               <p className="font-medium">{sent ? `${sent.toLocaleString("en-NG")} invited` : "No invite sent yet"}</p>
@@ -142,6 +144,7 @@ export function Overview() {
           </ul>
         </section>
       </div>
+      {gate}
       {open === "invite" && <InviteModal onClose={() => setOpen(null)} />}
       {open === "hosts" && <HostsModal onClose={() => setOpen(null)} />}
     </>

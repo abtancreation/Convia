@@ -8,7 +8,7 @@ import { Problem } from "@/server/problem";
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const trip = await takeTrip();
-  const next = trip?.publish ? "next=publish" : "";
+  const next = trip?.next ? `next=${trip.next}` : "";
   let to = `/google?${next}`;
   try {
     const { db, site } = backend();

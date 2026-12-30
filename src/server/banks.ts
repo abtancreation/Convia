@@ -2,10 +2,12 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import type { BankAccount, PayoutSchedule } from "../types";
 import { sha256 } from "./codes";
-import { many, one, tx, type Db } from "./db";
+import { many, one, tx, type Db, type Runner } from "./db";
+import { addJob } from "./jobs";
 import { limit } from "./limits";
 import type { Mailer } from "./mail";
 import type { Paystack } from "./paystack";
+import { needPin } from "./pins";
 import { Problem } from "./problem";
 
 const MINUTES = 15;
@@ -24,12 +26,16 @@ async function moneyOwner(db: Db, userId: string, team?: string): Promise<string
   return row.organization_id;
 }
 
-const input = z.object({ number: z.string().regex(/^\d{10}$/, "Check the account number. It has 10 digits."), bank: z.string().min(1).max(20), replaces: z.uuid().nullish(), team: z.uuid().optional() });
+const input = z.object({ number: z.string().regex(/^\d{10}$/, "Check the account number. It has 10 digits."), bank: z.string().min(1).max(20), replaces: z.uuid().nullish(), team: z.uuid().optional(), pin: z.string().max(10).optional() });
+
+/** Tells the owner that where their money goes has changed. */
+const tell = (db: Runner, organization: string, key: string, text: string) => addJob(db, "email.money", key, { org: organization, text });
 
 /** Asks the bank whose account it is, then emails a code. Nothing changes until the code comes back. */
 export async function startAccount(db: Db, pay: Paystack, mail: Mailer, user: { id: string; name: string; email: string }, given: unknown): Promise<{ id: string; name: string }> {
-  const { number, bank, replaces, team } = input.parse(given);
+  const { number, bank, replaces, team, pin } = input.parse(given);
   const organization = await moneyOwner(db, user.id, team);
+  await needPin(db, user.id, pin);
   await limit(db, `bank:${user.id}`, 10, 60);
   const chosen = (await listBanks(pay)).find((item) => item.code === bank);
   if (!chosen) throw new Problem("Choose a bank from the list.");
@@ -65,16 +71,25 @@ export async function confirmAccount(db: Db, userId: string, given: unknown): Pr
     if (!used) return;
     if (check.replaces) await t.query("update bank_accounts set removed_at = now() where id = $1", [check.replaces]);
     await t.query("insert into bank_accounts (organization_id, bank_name, account_name, last4, recipient_code) values ($1, $2, $3, $4, $5)", [check.organization_id, check.bank_name, check.account_name, check.last4, check.recipient_code]);
+    await tell(t, check.organization_id, `bank:${id}`, `Your ticket money can now be sent to ${check.bank_name} •••• ${check.last4}, ${check.account_name}.`);
   });
 }
 
-export async function removeAccount(db: Db, userId: string, id: string): Promise<void> {
-  const account = await one<{ organization_id: string }>(db, "select organization_id from bank_accounts where id = $1 and removed_at is null", [z.uuid().parse(id)]);
-  if (account) await db.query("update bank_accounts set removed_at = now() where id = $1 and organization_id = $2", [id, await moneyOwner(db, userId, account.organization_id)]);
+export async function removeAccount(db: Db, userId: string, id: string, pin?: string): Promise<void> {
+  const account = await one<{ organization_id: string; bank_name: string; last4: string }>(db, "select organization_id, bank_name, last4 from bank_accounts where id = $1 and removed_at is null", [z.uuid().parse(id)]);
+  if (!account) return;
+  const organization = await moneyOwner(db, userId, account.organization_id);
+  await needPin(db, userId, pin);
+  await db.query("update bank_accounts set removed_at = now() where id = $1 and organization_id = $2", [id, organization]);
+  await tell(db, organization, `bank-removed:${id}`, `${account.bank_name} •••• ${account.last4} was removed from your payout accounts.`);
 }
 
-export async function setSchedule(db: Db, userId: string, schedule: unknown, team?: string): Promise<void> {
-  await db.query("update organizations set payout_schedule = $1 where id = $2", [z.enum(["manual", "automatic"]).parse(schedule), await moneyOwner(db, userId, team)]);
+export async function setSchedule(db: Db, userId: string, schedule: unknown, team?: string, pin?: string): Promise<void> {
+  const wanted = z.enum(["manual", "automatic"]).parse(schedule);
+  const organization = await moneyOwner(db, userId, team);
+  await needPin(db, userId, pin);
+  const changed = await one(db, "update organizations set payout_schedule = $1 where id = $2 and payout_schedule <> $1 returning id", [wanted, organization]);
+  if (changed) await tell(db, organization, `schedule:${organization}:${Date.now()}`, wanted === "automatic" ? "Payouts are now automatic. What is left goes to your first bank account after each event ends." : "Payouts are now manual. Money only leaves when you withdraw it.");
 }
 
 export async function moneySettings(db: Db, userId: string): Promise<{ accounts: BankAccount[]; schedule: PayoutSchedule }> {

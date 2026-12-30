@@ -4,7 +4,6 @@ import { goTo } from "@/components/brand/PageCurtain";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { usePublish } from "@/hooks/usePublish";
 import { createSteps, stepError } from "@/lib/eventDraft";
@@ -43,8 +42,9 @@ export function EventSummary() {
     setPending(true);
     try {
       await publish(user);
-    } catch {
-      toast.error("We couldn’t publish your event. Try again.");
+    } catch (failed) {
+      setProblem((failed as Error).message);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       setPending(false);
     }
   }

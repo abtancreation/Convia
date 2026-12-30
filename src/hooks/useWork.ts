@@ -13,5 +13,5 @@ export function useWork() {
   const now = useNow();
   const summary = useMemo(() => summarize(work, now), [work, now]);
   const role = work.role ?? "owner";
-  return { work, now, summary, /** Whether this person can change the event, and whether they run the team. */ edits: canEdit(role), boss: isBoss(role), role, slug: work.event.slug, base: `/workspace/${work.event.slug}` };
+  return { work, now, summary, /** Whether this person can change the event, and whether they run the team. */ edits: canEdit(role), boss: isBoss(role), role, /** Samples can do everything. */ plan: work.plan ?? "business", slug: work.event.slug, base: `/workspace/${work.event.slug}` };
 }

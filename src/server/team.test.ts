@@ -16,7 +16,7 @@ describe.skipIf(!url)("a team", () => {
 
   async function person() {
     const user = (await one<{ id: string; name: string; email: string }>(db, "insert into users (email, name) values ($1, 'Ada') returning id, name, email", [`${randomUUID()}@example.com`]))!;
-    const org = (await one<{ id: string }>(db, "insert into organizations (name) values ('Ada Events') returning id"))!.id;
+    const org = (await one<{ id: string }>(db, "insert into organizations (name, plan) values ('Ada Events', 'business') returning id"))!.id;
     await db.query("insert into members (organization_id, user_id, role) values ($1, $2, 'owner')", [org, user.id]);
     return { ...user, org };
   }

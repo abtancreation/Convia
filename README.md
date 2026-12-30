@@ -45,17 +45,8 @@ Orders live in the browser tab until the backend is connected; `src/services/ord
 
 ## Built so far
 
-Home (first version), event list, event page with link previews, checkout, ticket, find my ticket,
-log in, sign up, password reset, legal pages (draft text), not found, error and loading.
-
-## Not connected yet
-
-Accounts, payments, orders and ticket emails need the backend. Checkout is a preview: no money moves.
-Google sign-in is not added yet.
-
-## Still to build
-
-Full marketing pages, create-event flow, organizer dashboard, payouts, check-in scanner.
+The marketing pages, event list and event page, checkout, tickets, accounts, event creation, the organizer
+workspace, payouts, the check-in scanner, teams, emails and paid plans all run on the backend.
 
 ## Before launch
 
@@ -88,6 +79,9 @@ The website runs on sample data until `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, `TI
 - Money: organizers can withdraw part of their sales before the event has ended (`EARLY_SHARE` in `src/lib/payouts.ts`, sales older than a day, and only after agreeing to pay it back) and the rest afterwards, money owed for a cancelled event is held back from their other events, a withdrawal waits an hour so it can be cancelled, a bank account needs an emailed code, and a cancelled event refunds ticket prices without the service fee (`cancelEvent` in `src/server/refunds.ts` can include it).
 - Teams: `src/lib/access.ts` lists the roles and what each one opens. The server checks them again and leaves out what a role may not see.
 - Emails in bulk (`src/server/messages.ts`): a reminder the day before, a change of date, place or online link about 10 minutes after it is saved, sales to the owner at most hourly, and guest invites. They go out 100 at a time and carry on where they stopped. An organizer can invite 300 new people a day, and everyone can stop their invites. Tickets and invites share the same daily limit at Resend.
+- Emails share one design (`src/server/mail.ts`). The ticket email carries the ticket as a PDF (`src/server/ticketPdf.ts`) and an add-to-calendar button (`src/lib/calendar.ts`).
+- Plans: the limits are in `src/lib/plans.ts` and are enforced by `src/server/plans.ts`, never only in the browser. Pro is paid on Paystack for 30 days and does not renew by itself. When it ends, what exists keeps working and new extras are blocked. Business has no checkout yet: `update organizations set plan = 'business', plan_until = null where id = '<id>'`.
+- Payout PIN (`src/server/pins.ts`): 4 digits, set with a code sent by email. Withdrawing, bank accounts and the payout schedule need it. Five wrong tries lock it until it is set again. Every such change is confirmed by email.
 - Google sign-in shows once `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set and the site is built again. Its redirect address is `<site>/api/account/google/callback`.
 - Refunds, transfers, emails and expired holds are handled once a minute while people use the site (`src/server/upkeep.ts`). A timer can also call `GET /api/jobs` with `Authorization: Bearer $CRON_SECRET`; add one before big events. `vercel.json` calls it once a day, which is the most the free plan allows.
 - `TEST_DATABASE_URL=postgres://... npm test` runs the database tests; without it they are skipped.

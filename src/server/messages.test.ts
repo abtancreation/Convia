@@ -45,7 +45,7 @@ describe.skipIf(!url)("messages", () => {
 
   async function owner() {
     const user = (await one<{ id: string; name: string; email: string }>(db, "insert into users (email, name) values ($1, 'Ada') returning id, name, email", [`${randomUUID()}@example.com`]))!;
-    const org = (await one<{ id: string }>(db, "insert into organizations (name) values ('Ada Events') returning id"))!.id;
+    const org = (await one<{ id: string }>(db, "insert into organizations (name, plan) values ('Ada Events', 'business') returning id"))!.id;
     await db.query("insert into members values ($1, $2, 'owner')", [org, user.id]);
     return { ...user, org };
   }
@@ -183,6 +183,7 @@ describe.skipIf(!url)("messages", () => {
 
   it("limits how many strangers can be invited in a day", async () => {
     const p = await party();
+    await db.query("update organizations set plan = 'pro' where id = $1", [p.who.org]);
     const list = (from: number) => Array.from({ length: 200 }, (_, i) => `p${from + i}@example.com`);
     const invite = (emails: string[]) => p.change({ do: "guests.invite", emails, message: "", past: false });
     await invite(list(0));

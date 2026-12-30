@@ -8,6 +8,7 @@ import { formatCompactNaira, formatNaira } from "@/lib/money";
 import { discounted, discountStatus, percent, type DiscountStatus, type TicketRow, type TicketStatus } from "@/lib/workspace";
 import type { Discount } from "@/types";
 import { Breakdown } from "./Breakdown";
+import { PlanTag, usePlanGate } from "./PlanGate";
 import { DiscountModal, TicketModal } from "./TicketModals";
 import { Bar, barTones, card, cardTitle, Chip, type ChipTone, Empty, EventLink, Metrics, PageHeader, smallBrand, smallWhite, Table, viewLink, wideBrand } from "./ui";
 
@@ -18,7 +19,8 @@ const count = (value: number) => value.toLocaleString("en-NG");
 type Open = { kind: "ticket"; ticket?: TicketRow } | { kind: "discount"; discount?: Discount } | null;
 
 export function Tickets() {
-  const { work, now, summary } = useWork();
+  const { work, now, summary, plan, boss } = useWork();
+  const { has, allow, gate } = usePlanGate(plan, boss);
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const { rows } = summary;
@@ -29,13 +31,13 @@ export function Tickets() {
     <>
       <PageHeader title="Tickets">
         <EventLink work={work} />
-        <button type="button" className={smallWhite} onClick={() => setOpen({ kind: "discount" })}>Discount Code</button>
-        <button type="button" className={smallBrand} onClick={() => setOpen({ kind: "ticket" })}><Add size="1rem" /> Create Ticket</button>
+        <button type="button" className={smallWhite} onClick={() => allow("discounts", () => setOpen({ kind: "discount" }))}>Discount Code{!has("discounts") && <PlanTag feature="discounts" />}</button>
+        <button type="button" className={smallBrand} onClick={() => allow("ticketTypes", () => setOpen({ kind: "ticket" }), work.tickets.length)}><Add size="1rem" /> Create Ticket{!has("ticketTypes", work.tickets.length) && <PlanTag feature="ticketTypes" />}</button>
       </PageHeader>
 
       {rows.length === 0 ? (
         <Empty icon={<Ticket size="1.75rem" />} title="You haven’t created any tickets yet." text="Add your first ticket type so attendees can register for your event.">
-          <button type="button" className={wideBrand} onClick={() => setOpen({ kind: "ticket" })}><Add size="1.25rem" /> Create Ticket</button>
+          <button type="button" className={wideBrand} onClick={() => allow("ticketTypes", () => setOpen({ kind: "ticket" }), work.tickets.length)}><Add size="1.25rem" /> Create Ticket</button>
         </Empty>
       ) : (
         <>
@@ -54,7 +56,7 @@ export function Tickets() {
               <section className="lg:min-h-[23.5rem] lg:rounded-2xl lg:bg-white lg:p-6">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-xl leading-none font-semibold lg:text-2xl lg:font-medium">Ticket Types</h2>
-                  <button type="button" className={`${smallBrand} max-lg:hidden`} onClick={() => setOpen({ kind: "ticket" })}><Add size="1rem" /> Create Ticket</button>
+                  <button type="button" className={`${smallBrand} max-lg:hidden`} onClick={() => allow("ticketTypes", () => setOpen({ kind: "ticket" }), work.tickets.length)}><Add size="1rem" /> Create Ticket</button>
                 </div>
                 <div className="max-lg:hidden">
                   <Table
@@ -104,6 +106,7 @@ export function Tickets() {
       )}
 
       {open?.kind === "ticket" && <TicketModal ticket={open.ticket} onClose={close} />}
+      {gate}
       {open?.kind === "discount" && <DiscountModal discount={open.discount} onClose={close} />}
     </>
   );

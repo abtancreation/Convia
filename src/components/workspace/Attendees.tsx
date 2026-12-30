@@ -6,6 +6,7 @@ import { useWork } from "@/hooks/useWork";
 import { formatShortTime } from "@/lib/dates";
 import { filterGuests, noGuestFilters, percent, type GuestFilters } from "@/lib/workspace";
 import { ExportModal } from "./ExportModal";
+import { PlanTag, usePlanGate } from "./PlanGate";
 import { GuestModal } from "./GuestModal";
 import { Chip, copyEventLink, Empty, EventLink, Metrics, PAGE_SIZE, PageHeader, Pages, smallBrand, Table, viewLink, wideBrand } from "./ui";
 
@@ -13,7 +14,8 @@ const select = "h-10 min-w-0 cursor-pointer rounded-full bg-white px-4 text-sm l
 const count = (value: number) => value.toLocaleString("en-NG");
 
 export function Attendees() {
-  const { work, now, summary, base, role } = useWork();
+  const { work, now, summary, base, role, plan, boss } = useWork();
+  const { has, allow, gate } = usePlanGate(plan, boss);
   const [filters, setFilters] = useState<GuestFilters>(noGuestFilters);
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<string[]>([]);
@@ -35,7 +37,7 @@ export function Attendees() {
     <>
       <PageHeader title="Attendees" back={{ href: `${base}/more`, label: "Back to More" }}>
         <EventLink work={work} />
-        {summary.sold > 0 && role !== "door" && <button type="button" className={smallBrand} onClick={() => setOpen("export")}>Export{picked.length > 0 && ` (${picked.length} selected)`}</button>}
+        {summary.sold > 0 && role !== "door" && <button type="button" className={smallBrand} onClick={() => allow("export", () => setOpen("export"))}>Export{picked.length > 0 && ` (${picked.length} selected)`}{!has("export") && <PlanTag feature="export" />}</button>}
       </PageHeader>
 
       {summary.sold === 0 ? (
@@ -126,6 +128,7 @@ export function Attendees() {
         </>
       )}
 
+      {gate}
       {open === "export" && <ExportModal filtered={found} selected={work.guests.filter((guest) => picked.includes(guest.id))} onClose={() => setOpen(null)} />}
       {open && open !== "export" && <GuestModal guestId={open.guest} onClose={() => setOpen(null)} />}
     </>

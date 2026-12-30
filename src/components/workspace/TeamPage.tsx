@@ -9,9 +9,11 @@ import { Select, Text } from "@/components/ui/light-form";
 import { useAppDispatch } from "@/hooks/store";
 import { isBoss, roleInfo, type Role } from "@/lib/access";
 import { live } from "@/lib/live";
+import { includes } from "@/lib/plans";
 import { changeMember, inviteToTeam, readTeam, removeFromTeam } from "@/services/teamService";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { Team, TeamMember } from "@/types";
+import { PlanTag, usePlanGate } from "./PlanGate";
 import { card, copyText, Modal, smallBrand, wide, wideBrand, wideSoft } from "./ui";
 
 const box = "flex-1 rounded-t-3xl bg-panel px-6 pt-6 pb-16 text-black lg:mx-20 lg:mb-14 lg:min-h-[56.8125rem] lg:flex-none lg:rounded-[2.5rem] lg:p-8";
@@ -22,6 +24,7 @@ export function TeamPage({ team: asked }: { team?: string }) {
   const [failed, setFailed] = useState("");
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState<"invite" | TeamMember | null>(null);
+  const { has, allow, gate } = usePlanGate(team?.plan ?? "free", team?.role === "owner");
   const load = useCallback(() => readTeam(asked).then((found) => { setTeam(found); setFailed(""); }, (error: Error) => setFailed(error.message)), [asked]);
   useEffect(() => {
     if (live) void load();
@@ -46,7 +49,7 @@ export function TeamPage({ team: asked }: { team?: string }) {
           <h1 className="text-[2rem] leading-none font-extrabold">Team</h1>
           <p className="mt-2 text-sm font-light text-[#5c5c5c]">People who help you run your events. Each one only sees their own part.</p>
         </div>
-        {team && <button type="button" className={smallBrand} onClick={() => setOpen("invite")}><Add size="1rem" /> Invite someone</button>}
+        {team && <button type="button" className={smallBrand} onClick={() => allow("team", () => setOpen("invite"))}><Add size="1rem" /> Invite someone{!has("team") && <PlanTag feature="team" />}</button>}
       </header>
       {!live && <p className="mt-6 rounded-lg bg-yellow-tint px-4 py-3 text-sm text-[#645116]">Teams work once the backend is connected.</p>}
       {failed && <p role="alert" className="mt-6 rounded-lg bg-[#fdeceb] p-4 text-[#b3261e]">{failed}</p>}
@@ -98,6 +101,7 @@ export function TeamPage({ team: asked }: { team?: string }) {
           </div>
         </div>
       )}
+      {gate}
       {open && team && <AccessModal team={team} member={open === "invite" ? undefined : open} onClose={() => setOpen(null)} onSaved={load} />}
     </main>
   );
@@ -161,7 +165,7 @@ function AccessModal({ team, member, onClose, onSaved }: { team: Team; member?: 
         <Select label="Role" value={role} onText={(next) => setRole(next as Role)}>{choices.map((choice) => <option key={choice} value={choice}>{roleInfo[choice].name}</option>)}</Select>
         <p className="-mt-4 text-sm leading-tight font-light">{roleInfo[role].text}</p>
         {role !== "admin" && team.events.length > 0 && (
-          <Select label="Which events?" value={some ? "some" : "all"} onText={(which) => setSome(which === "some")}><option value="all">All events, including new ones</option><option value="some">Only some events</option></Select>
+          <Select label="Which events?" value={some ? "some" : "all"} onText={(which) => setSome(which === "some")}><option value="all">All events, including new ones</option><option value="some" disabled={!includes(team.plan, "teamByEvent") && !member?.events}>Only some events{!includes(team.plan, "teamByEvent") && " (Business)"}</option></Select>
         )}
         {role !== "admin" && some && (
           <fieldset className="flex max-h-56 flex-col gap-3 overflow-y-auto rounded-2xl bg-panel p-4">

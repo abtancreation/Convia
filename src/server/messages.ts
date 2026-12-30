@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mailEvent, when } from "./cards";
 import { sha256 } from "./codes";
 import { z } from "zod";
+import { limits, type Plan } from "../lib/plans";
 import { many, one, tx, type Db, type Runner, type Tx } from "./db";
 import { addJob } from "./jobs";
 import type { BulkMailer, Mail, Mailer } from "./mail";
+import { needPlan, planSql } from "./plans";
 import { Problem } from "./problem";
 
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
@@ -137,8 +139,6 @@ export async function emailSales(db: Db, mail: Mailer, eventId: string, site: st
   await db.query("update events set sold_mailed_at = $2 where id = $1", [eventId, row.now]);
 }
 
-/** For typed addresses, so nobody can use Convia to write to strangers in bulk. Past guests don’t count. */
-const DAILY = 300;
 export const guestInput = z.object({
   emails: z.array(z.email("Check the email addresses.").max(200).toLowerCase()).max(200, "Use at most 200 addresses at a time."),
   message: z.string().trim().max(500),
@@ -150,8 +150,11 @@ export const guestInput = z.object({
 export async function inviteGuests(t: Tx, event: { id: string; ends_at: Date }, userId: string, given: z.output<typeof guestInput>): Promise<number> {
   if (event.ends_at <= new Date()) throw new Problem("This event has ended.", 409);
   if (/https?:|www\.|\.(com|ng|net|org|io|co)\b/i.test(given.message)) throw new Problem("Leave links out of your message. The invite already has a button to your event.");
-  const org = (await one<{ id: string; today: number }>(
-    t, "select e.organization_id as id, (select count(*)::int from guest_invites i join events x on x.id = i.event_id where x.organization_id = e.organization_id and not i.past and i.created_at > now() - interval '1 day') as today from events e where e.id = $1", [event.id]))!;
+  // The daily limit is for typed addresses, so nobody can use Convia to write to strangers in bulk. Past guests don’t count.
+  const org = (await one<{ id: string; plan: Plan; today: number }>(
+    t, `select e.organization_id as id, ${planSql} as plan, (select count(*)::int from guest_invites i join events x on x.id = i.event_id where x.organization_id = e.organization_id and not i.past and i.created_at > now() - interval '1 day') as today from events e join organizations o on o.id = e.organization_id where e.id = $1`, [event.id]))!;
+  needPlan(org.plan, "invites");
+  const most = limits[org.plan].invites;
   const batch = randomUUID();
   const saved = await t.query(
     `insert into guest_invites (event_id, email, batch, invited_by, past)
@@ -165,7 +168,7 @@ export async function inviteGuests(t: Tx, event: { id: string; ends_at: Date }, 
      group by email on conflict do nothing returning past`, [event.id, batch, userId, given.emails, given.past, org.id]);
   const count = saved.rowCount ?? 0;
   if (!count) throw new Problem("Everyone there was already invited, has a ticket, or asked not to be emailed.", 409);
-  if (org.today + saved.rows.filter((row) => !row.past).length > DAILY) throw new Problem(`You can invite up to ${DAILY} new people a day.`, 429);
+  if (org.today + saved.rows.filter((row) => !row.past).length > most) throw new Problem(`You can invite up to ${most.toLocaleString("en-NG")} new people a day.`, 429);
   await addJob(t, "mail.invites", batch, { id: `invites:${batch}`, event: event.id, batch, message: given.message });
   return count;
 }

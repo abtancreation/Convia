@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { confirmAccount, moneySettings, removeAccount, setSchedule, startAccount } from "./banks";
 import { qrText } from "./codes";
+import { hashPassword } from "./accounts";
 import { connect, many, one, type Db } from "./db";
 import { pairPhone, sync } from "./door";
 import { eventChanges, loadWorkspace, publishEvent } from "./events";
@@ -27,14 +28,17 @@ const pay: Paystack = {
   async saveAccount({ number }) { return `RCP_${number}`; },
 };
 
+const pin = "2580";
+const pinHash = hashPassword(pin);
+
 describe.skipIf(!url)("changing an event", () => {
   let db: Db;
   beforeAll(() => { db = connect(url!, 20); });
   afterAll(() => db.end());
 
   async function person(role = "owner", organization?: string) {
-    const user = (await one<{ id: string; name: string; email: string }>(db, "insert into users (email, name) values ($1, 'Ada') returning id, name, email", [`${randomUUID()}@example.com`]))!;
-    const org = organization ?? (await one<{ id: string }>(db, "insert into organizations (name) values ('Ada Events') returning id"))!.id;
+    const user = (await one<{ id: string; name: string; email: string }>(db, "insert into users (email, name, payout_pin_hash) values ($1, 'Ada', $2) returning id, name, email", [`${randomUUID()}@example.com`, await pinHash]))!;
+    const org = organization ?? (await one<{ id: string }>(db, "insert into organizations (name, plan) values ('Ada Events', 'business') returning id"))!.id;
     await db.query("insert into members values ($1, $2, $3)", [org, user.id, role]);
     return { ...user, org };
   }
@@ -229,7 +233,7 @@ describe.skipIf(!url)("changing an event", () => {
   describe("payouts", () => {
     async function account(user: { id: string; name: string; email: string }, number = "1000000001", replaces?: string) {
       let code = "";
-      const { id, name } = await startAccount(db, pay, async (mail) => { code = mail.code!; }, user, { number, bank: "057", replaces });
+      const { id, name } = await startAccount(db, pay, async (mail) => { code = mail.code!; }, user, { number, bank: "057", replaces, pin });
       return { id, name, code };
     }
 
@@ -265,7 +269,7 @@ describe.skipIf(!url)("changing an event", () => {
       const { id, code } = await account(p.owner);
       await confirmAccount(db, p.owner.id, { id, code });
       const [bank] = (await moneySettings(db, p.owner.id)).accounts;
-      const ask = () => p.change({ do: "payout.request", amount: 5_000, accountId: bank.id });
+      const ask = () => p.change({ do: "payout.request", amount: 5_000, accountId: bank.id, pin });
       await p.finish(8_000_00);
       await ask();
       const [payout] = (await p.work()).payouts;
@@ -285,7 +289,7 @@ describe.skipIf(!url)("changing an event", () => {
       // Another organizer can't take money to their own account, or use this one.
       const other = await party();
       await other.finish(9_000_00);
-      await expect(other.change({ do: "payout.request", amount: 5_000, accountId: bank.id })).rejects.toThrow("one of your bank accounts");
+      await expect(other.change({ do: "payout.request", amount: 5_000, accountId: bank.id, pin })).rejects.toThrow("one of your bank accounts");
       await expect(other.change({ do: "payout.cancel", id: payout.id })).rejects.toMatchObject({ status: 404 });
     });
 
@@ -295,7 +299,7 @@ describe.skipIf(!url)("changing an event", () => {
       await confirmAccount(db, p.owner.id, { id, code });
       const [bank] = (await moneySettings(db, p.owner.id)).accounts;
       const sell = (event: string, kobo: number, when: string) => db.query(`insert into ledger (event_id, kind, amount, source_id, created_at) values ($1, 'sale', $2, gen_random_uuid(), now() - interval '${when}')`, [event, kobo]);
-      const ask = (amount: number, agreed?: boolean) => p.change({ do: "payout.request", amount, accountId: bank.id, agreed });
+      const ask = (amount: number, agreed?: boolean) => p.change({ do: "payout.request", amount, accountId: bank.id, agreed, pin });
       await sell(p.id, 100_000_00, "2 days");
       await sell(p.id, 40_000_00, "1 hour"); // Paystack hasn't handed this over yet
       expect((await p.work()).money).toEqual({ available: 50_000, later: 90_000, debt: 0 });
@@ -324,10 +328,10 @@ describe.skipIf(!url)("changing an event", () => {
       const count = async () => (await p.work()).payouts.length;
       await automaticPayouts(db);
       expect(await count()).toBe(0);
-      await setSchedule(db, p.owner.id, "automatic");
+      await setSchedule(db, p.owner.id, "automatic", undefined, pin);
       await Promise.all([automaticPayouts(db), automaticPayouts(db)]);
       expect((await p.work()).payouts).toMatchObject([{ amount: 8_000 }]);
-      await removeAccount(db, p.owner.id, (await moneySettings(db, p.owner.id)).accounts[0].id);
+      await removeAccount(db, p.owner.id, (await moneySettings(db, p.owner.id)).accounts[0].id, pin);
       expect(await moneySettings(db, p.owner.id)).toEqual({ accounts: [], schedule: "automatic" });
     });
   });

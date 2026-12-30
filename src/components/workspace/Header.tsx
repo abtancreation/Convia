@@ -1,6 +1,6 @@
 "use client";
 
-import { LogoutCurve, Notification, People, User } from "iconsax-reactjs";
+import { Crown1, LogoutCurve, Notification, People, User } from "iconsax-reactjs";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { live } from "@/lib/live";
+import { planName } from "@/lib/plans";
 import { logOut } from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
@@ -97,6 +98,7 @@ export function Header() {
               <hr className="-mx-5 my-4 border-line" />
               <Link href="/workspace/profile" onClick={close} className="flex h-10 items-center gap-3 hover:text-brand"><User size="1.25rem" /> Profile settings</Link>
               <Link href="/workspace/team" onClick={close} className="flex h-10 items-center gap-3 hover:text-brand"><People size="1.25rem" /> Team</Link>
+              <Link href="/workspace/plan" onClick={close} className="flex h-10 items-center gap-3 hover:text-brand"><Crown1 size="1.25rem" /> Plan{live && user?.plan && <span className="ml-auto rounded-full bg-panel px-2.5 py-1 text-xs leading-none">{planName[user.plan]}</span>}</Link>
               <button type="button" onClick={leave} className="flex h-10 w-full cursor-pointer items-center gap-3 text-danger hover:opacity-80"><LogoutCurve size="1.25rem" /> Log out</button>
             </>
           )}

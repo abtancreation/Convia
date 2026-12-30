@@ -9,6 +9,7 @@ import { useWork } from "@/hooks/useWork";
 import { formatCardTime, formatShortTime } from "@/lib/dates";
 import { checkInRate, entryStatus } from "@/lib/workspace";
 import { EntryCard } from "./EntryCard";
+import { PlanTag, usePlanGate } from "./PlanGate";
 import { EntryModal } from "./EntryModals";
 import { card, cardTitle, Empty, Metrics, PAGE_SIZE, PageHeader, Pages, smallBrand, Table, wideBrand } from "./ui";
 
@@ -27,12 +28,13 @@ function Figures({ title, rows, total }: { title: string; rows: [string, number]
 }
 
 export function CheckIn() {
-  const { work, now, summary, edits } = useWork();
+  const { work, now, summary, edits, plan, boss } = useWork();
+  const { has, allow, gate } = usePlanGate(plan, boss);
   const { open: openScanner, busy: opening } = useScanLink();
   const [adding, setAdding] = useState(false);
   const active = work.entries.filter((entry) => entryStatus(entry, now) === "active");
   const rate = useMemo(() => checkInRate(work.guests), [work.guests]);
-  const add = edits && <button type="button" className={smallBrand} onClick={() => setAdding(true)}><Add size="1rem" /> Add Entry Point</button>;
+  const add = edits && <button type="button" className={smallBrand} onClick={() => allow("entryPoints", () => setAdding(true), work.entries.length)}><Add size="1rem" /> Add Entry Point{!has("entryPoints", work.entries.length) && <PlanTag feature="entryPoints" />}</button>;
 
   const breakdown: [string, number][] = work.entries.map((entry) => [entry.name, work.guests.filter((guest) => guest.checkedIn?.entryId === entry.id).length]);
   const other = summary.checkedIn - breakdown.reduce((sum, [, value]) => sum + value, 0);
@@ -53,7 +55,7 @@ export function CheckIn() {
       {work.entries.length === 0 ? (
         <div className="mt-6 rounded-2xl bg-white">
           <Empty icon={<ScanBarcode size="1.75rem" />} title="No entry points yet" text="An entry point is a door or gate. Each one gets its own scanner link for your staff.">
-            {edits && <button type="button" className={wideBrand} onClick={() => setAdding(true)}><Add size="1.25rem" /> Create Entry Point</button>}
+            {edits && <button type="button" className={wideBrand} onClick={() => allow("entryPoints", () => setAdding(true), work.entries.length)}><Add size="1.25rem" /> Create Entry Point</button>}
           </Empty>
         </div>
       ) : (
@@ -77,6 +79,7 @@ export function CheckIn() {
           </div>
         </>
       )}
+      {gate}
       {adding && <EntryModal onClose={() => setAdding(false)} />}
     </>
   );

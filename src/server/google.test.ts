@@ -26,7 +26,7 @@ describe("Google sign-in", () => {
   afterAll(() => server.close());
 
   it("accepts only an answer meant for us, for this visit, about a confirmed email", async () => {
-    const { url, trip } = startTrip(app, site, true);
+    const { url, trip } = startTrip(app, site, "publish");
     expect(new URL(url).searchParams.get("redirect_uri")).toBe(`${site}/api/account/google/callback`);
     expect(url).not.toContain(trip.verifier);
     const good = { iss: "https://accounts.google.com", aud: "convia-app", exp: Date.now() / 1000 + 60, nonce: trip.nonce, sub: "123", email: "Ada@Gmail.com", email_verified: true, name: "Ada Obi" };

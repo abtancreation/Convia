@@ -7,9 +7,10 @@ import type { GoogleApp, Trip } from "./google";
 import type { Handlers } from "./jobs";
 import { resend, resendMany, type BulkMailer, type Mailer } from "./mail";
 import { emailSales, mailHolders, mailInvites, writeChange } from "./messages";
-import { emailCancelled, emailPayout, emailPayoutDone } from "./notices";
+import { emailCancelled, emailMoney, emailPayout, emailPayoutDone, emailSecurity } from "./notices";
 import { emailTickets } from "./orders";
 import { sendPayout } from "./payouts";
+import { emailPlan } from "./plans";
 import { paystack, type Paystack } from "./paystack";
 import { Problem } from "./problem";
 import { sendRefund } from "./refunds";
@@ -48,6 +49,9 @@ export const handlers = ({ db, pay, mail, bulk, ticketSecret, site }: Backend): 
     "email.cancelled": ({ order }) => emailCancelled(db, mail, order, site),
     "email.payout": ({ payout }) => emailPayout(db, mail, payout, site),
     "email.payout-done": ({ payout }) => emailPayoutDone(db, mail, payout, site),
+    "email.security": (payload) => emailSecurity(db, mail, payload, site),
+    "email.money": (payload) => emailMoney(db, mail, payload, site),
+    "email.plan": (payload) => emailPlan(db, mail, payload, site),
     "email.sales": ({ event }) => emailSales(db, mail, event, site),
   }),
   ...(bulk && {
