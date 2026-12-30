@@ -77,3 +77,14 @@ Full marketing pages, create-event flow, organizer dashboard, payouts, check-in 
 - `src/lib/jam.ts` moves the tickets on the home page: the pointer shoves them, they bump into each other and drift back.
 - `ExpandingEvents` is the row of tickets that opens wide, `SwipeTickets` the phone version, and `SoldBar` the two-tone bar that fills when seen.
 - Everything here stays still for people who turned motion off.
+
+## Backend
+
+The website still runs on sample data until `DATABASE_URL`, `PAYSTACK_SECRET_KEY` and `TICKET_SECRET` are set; until then every `/api` address answers 503.
+
+- `db/migrations` is the database. Run `npm run db:migrate` after adding a file. Never edit one that has already run.
+- `src/server` holds the rules, one file per subject: `orders`, `refunds`, `payouts`, `webhooks`, `jobs`, `door`. `src/app/api` only passes requests to them.
+- `src/lib/door.ts` is what a door phone decides by itself, with or without internet.
+- `GET /api/jobs` must be called every minute with `Authorization: Bearer $CRON_SECRET`.
+- `TEST_DATABASE_URL=postgres://... npm test` runs the database tests; without it they are skipped.
+- `npm run load:door -- http://localhost:3000` sends 20 events of 2,000 guests through the doors of a local test database.
