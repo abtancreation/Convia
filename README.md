@@ -62,3 +62,11 @@ Full marketing pages, create-event flow, organizer dashboard, payouts, check-in 
 - Add the licensed fonts (Ganky, Satoshi); Manrope stands in for now.
 - Have the terms, privacy and refund pages reviewed.
 - Keep secret keys on the server. This repository is public.
+
+## Logo animation and page transition
+
+- `src/components/brand/ConviaMark.tsx` draws the mark from its parts. `play="loop"` is for loading, `play="once"` builds it and keeps it moving, and the default is the still logo.
+- `src/components/brand/PageCurtain.tsx` plays it between pages. Links use it by themselves; from code, call `goTo("/path")` instead of `router.push`.
+- `src/components/brand/curtain.ts` decides when it plays and how fast. Steps and tabs of the same page, the back button, and people who turned motion off skip it.
+- `public/brand` holds looping SVGs for use outside the app.
+

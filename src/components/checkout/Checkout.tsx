@@ -1,5 +1,6 @@
 "use client";
 
+import { goTo } from "@/components/brand/PageCurtain";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -45,7 +46,7 @@ export function Checkout({ event }: { event: ConviaEvent }) {
       const order = await createOrder({ ...lines, eventSlug: event.slug, tierName: tier.name, quantity, attendees: people, status });
       if (status === "paid") addToGuestList(order);
       if (status !== "failed") dispatch(checkoutActions.completed());
-      router.push(`/tickets/${order.reference}`);
+      goTo(`/tickets/${order.reference}`);
     } catch {
       toast.error("We couldn’t place your order. Try again.");
       setPending(false);

@@ -1,0 +1,140 @@
+/*
+  The Convia logo animation. --pace speeds the build up or down (0.5 is twice as fast).
+  Only transforms and colours move, and without motion the finished logo is shown.
+*/
+.convia-mark { overflow: visible; }
+.cm-body { stroke: currentColor; }
+.cm-head, .cm-table { fill: currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Build once, then keep the party going until something else happens. */
+  .convia-mark[data-play="once"] {
+    --step: calc(40ms * var(--pace, 1));
+    --start: calc(280ms * var(--pace, 1));
+    --closed: calc(960ms * var(--pace, 1));
+  }
+  [data-play="once"] .cm-ring { animation: cm-gather calc(1200ms * var(--pace, 1)) cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  [data-play="once"] .cm-table { animation: cm-bloom calc(520ms * var(--pace, 1)) calc(100ms * var(--pace, 1)) ease-out both; }
+  [data-play="once"] .cm-person { animation: cm-join calc(420ms * var(--pace, 1)) calc(var(--start) + var(--i) * var(--step)) ease-out both; }
+  [data-play="once"] .cm-face { animation: cm-pop calc(300ms * var(--pace, 1)) calc(var(--start) + 160ms * var(--pace, 1) + var(--i) * var(--step)) ease-out both; }
+  [data-play="once"] .cm-body {
+    animation:
+      cm-unite-body calc(280ms * var(--pace, 1)) var(--closed) ease-in-out both,
+      cm-cheer 1500ms calc(var(--closed) + 300ms + var(--i) * 70ms) ease-in-out infinite;
+  }
+  [data-play="once"] .cm-head {
+    animation:
+      cm-unite-head calc(280ms * var(--pace, 1)) var(--closed) ease-in-out both,
+      cm-hop 1500ms calc(var(--closed) + 300ms + var(--i) * 70ms) ease-in-out infinite;
+  }
+
+  /* Loading: bloom, join, cheer, and leave one after another, then start again. */
+  .convia-mark[data-play="loop"] { --cycle: 3600ms; }
+  [data-play="loop"] .cm-ring { animation: cm-dance var(--cycle) linear infinite; }
+  [data-play="loop"] .cm-table { animation: cm-table-loop var(--cycle) ease-in-out infinite both; }
+  [data-play="loop"] .cm-person { animation: cm-person-loop var(--cycle) calc(var(--i) * 80ms) ease-in-out infinite both; }
+  [data-play="loop"] .cm-face { animation: cm-face-loop var(--cycle) calc(var(--i) * 80ms) ease-in-out infinite both; }
+  [data-play="loop"] .cm-body { animation: cm-body-loop var(--cycle) linear infinite both; }
+  [data-play="loop"] .cm-head { animation: cm-head-loop var(--cycle) linear infinite both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .convia-mark[data-play="loop"] { animation: cm-breathe 2s ease-in-out infinite; }
+}
+
+@keyframes cm-bloom {
+  0% { transform: scale(0) rotate(-120deg); }
+  60% { transform: scale(1.16) rotate(8deg); }
+  100% { transform: none; }
+}
+@keyframes cm-gather { from { transform: rotate(-65deg); } to { transform: none; } }
+/* A person steps out from the table and leans over to hold the next one. */
+@keyframes cm-join {
+  0% { transform: translate(var(--table-x), var(--table-y)) rotate(-70deg) scale(0); }
+  60% { transform: rotate(9deg) scale(1.1); }
+  100% { transform: none; }
+}
+@keyframes cm-pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.9); }
+  100% { transform: none; }
+}
+@keyframes cm-unite-body { from { stroke: var(--colour); } to { stroke: currentColor; } }
+@keyframes cm-unite-head { from { fill: var(--colour); } to { fill: currentColor; } }
+@keyframes cm-cheer {
+  0%, 30%, 100% { transform: none; }
+  15% { transform: translate(calc(var(--out-x) * 1.6), calc(var(--out-y) * 1.6)); }
+}
+@keyframes cm-hop {
+  0%, 34%, 100% { transform: none; }
+  17% { transform: translate(calc(var(--out-x) * 3.4), calc(var(--out-y) * 3.4)); }
+}
+@keyframes cm-dance { from { transform: rotate(-40deg); } to { transform: rotate(40deg); } }
+@keyframes cm-table-loop {
+  0% { transform: scale(0) rotate(-120deg); }
+  9% { transform: scale(1.16) rotate(8deg); }
+  14%, 46% { transform: none; }
+  52% { transform: scale(1.12); }
+  58%, 88% { transform: none; }
+  97%, 100% { transform: scale(0) rotate(90deg); }
+}
+@keyframes cm-person-loop {
+  0%, 5% { transform: translate(var(--table-x), var(--table-y)) rotate(-70deg) scale(0); }
+  13% { transform: rotate(9deg) scale(1.1); }
+  18%, 40% { transform: none; }
+  45% { transform: translate(calc(var(--out-x) * 1.8), calc(var(--out-y) * 1.8)); }
+  50%, 62% { transform: none; }
+  72%, 100% { transform: translate(var(--table-x), var(--table-y)) rotate(60deg) scale(0); }
+}
+@keyframes cm-face-loop {
+  0%, 11% { transform: scale(0); }
+  17% { transform: scale(1.9); }
+  21%, 40% { transform: none; }
+  45% { transform: translate(calc(var(--out-x) * 3.6), calc(var(--out-y) * 3.6)); }
+  50%, 60% { transform: none; }
+  67%, 100% { transform: scale(0); }
+}
+@keyframes cm-body-loop {
+  0%, 39% { stroke: var(--colour); }
+  47%, 97% { stroke: currentColor; }
+  100% { stroke: var(--colour); }
+}
+@keyframes cm-head-loop {
+  0%, 39% { fill: var(--colour); }
+  47%, 97% { fill: currentColor; }
+  100% { fill: var(--colour); }
+}
+@keyframes cm-breathe { 50% { opacity: 0.45; } }
+
+/*
+  The curtain between pages: the dark blooms from the centre, the logo gathers, and it opens from the centre.
+*/
+@property --hole { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: radial-gradient(circle at 50% 50%, #3a1568 0%, #180a2b 34%, #000 72%);
+  animation: curtain-close calc(400ms * var(--pace, 1)) cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.curtain[data-stage="open"] {
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1%));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1%));
+  animation: curtain-open calc(520ms * var(--pace, 1)) cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.curtain .convia-mark { width: clamp(7.5rem, 16vw, 11rem); transition: transform calc(420ms * var(--pace, 1)) ease-in, opacity calc(260ms * var(--pace, 1)) ease-in; }
+.curtain[data-stage="open"] .convia-mark { transform: scale(1.7); opacity: 0; }
+
+@keyframes curtain-close {
+  from { clip-path: circle(0% at 50% 50%); }
+  to { clip-path: circle(75% at 50% 50%); }
+}
+@keyframes curtain-open {
+  from { --hole: 0%; }
+  to { --hole: 101%; }
+}

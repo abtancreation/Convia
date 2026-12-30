@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Provider } from "react-redux";
 import { Toaster } from "sonner";
+import { PageCurtain } from "@/components/brand/PageCurtain";
 import { currentUser } from "@/services/authService";
 import { loadDraft, loadPublished, saveDraft } from "@/services/organizerService";
 import { loadWorkspace, saveWorkspace } from "@/services/workspaceService";
@@ -47,6 +48,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <Provider store={store} serverState={initial}>
       {children}
+      <PageCurtain />
       <Toaster position="top-center" richColors />
     </Provider>
   );

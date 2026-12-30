@@ -1,8 +1,8 @@
 "use client";
 
+import { goTo } from "@/components/brand/PageCurtain";
 import { Add, ArrowLeft2, ScanBarcode, SearchNormal1 } from "iconsax-reactjs";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useWork } from "@/hooks/useWork";
 import { formatCardTime, formatShortTime } from "@/lib/dates";
@@ -83,7 +83,6 @@ export function CheckIn() {
 /** One entry point and everyone who came in through it. */
 export function EntryDetail({ entryId }: { entryId: string }) {
   const { work, slug, base } = useWork();
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const entry = work.entries.find((item) => item.id === entryId);
@@ -106,7 +105,7 @@ export function EntryDetail({ entryId }: { entryId: string }) {
       <div className="lg:mt-4">{back}</div>
       <div className="mt-4 grid gap-4 lg:grid-cols-[28.8125rem_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="flex flex-col gap-4">
-          <EntryCard entry={entry} alone onDeleted={() => router.push(`${base}/check-in`)} />
+          <EntryCard entry={entry} alone onDeleted={() => goTo(`${base}/check-in`)} />
           <Link href={scanPath(slug, entry.id)} className={`${wideBrand} h-14`}>Open Scanner</Link>
         </div>
         <section className="lg:rounded-2xl lg:bg-white lg:p-6">

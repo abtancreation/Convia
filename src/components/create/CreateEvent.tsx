@@ -1,9 +1,10 @@
 "use client";
 
+import { goTo } from "@/components/brand/PageCurtain";
 import { Add } from "iconsax-reactjs";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ComponentType, type FormEvent } from "react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { createSteps, stepError, type CreateStep } from "@/lib/eventDraft";
@@ -28,7 +29,6 @@ const screens: Record<CreateStep, Screen> = {
 };
 
 export function CreateEvent() {
-  const router = useRouter();
   const dispatch = useAppDispatch();
   const { ready, draft } = useAppSelector((state) => state.organizer);
   const [problem, setProblem] = useState<{ step: CreateStep; text: string } | null>(null);
@@ -58,7 +58,7 @@ export function CreateEvent() {
     }
     setProblem(null);
     const next = createSteps[index + 1];
-    router.push(next ? `/create?step=${next}` : "/create/summary");
+    goTo(next ? `/create?step=${next}` : "/create/summary");
   }
 
   return (

@@ -1,9 +1,9 @@
+import { ConviaMark } from "@/components/brand/ConviaMark";
+
 export default function Loading() {
   return (
-    <div role="status" aria-label="Loading" className="mx-auto flex max-w-md flex-col gap-4 p-6">
-      {["h-8 w-40", "h-40", "h-24", "h-24"].map((size, i) => (
-        <div key={i} className={`animate-pulse rounded-2xl bg-white/10 ${size}`} />
-      ))}
+    <div role="status" aria-label="Loading" className="grid min-h-screen place-items-center bg-black text-white">
+      <ConviaMark play="loop" className="w-28 lg:w-36" />
     </div>
   );
 }

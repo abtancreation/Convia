@@ -1,7 +1,7 @@
 "use client";
 
+import { goTo } from "@/components/brand/PageCurtain";
 import { DocumentDownload } from "iconsax-reactjs";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PreviewNote } from "@/components/PreviewNote";
 import { Text } from "@/components/ui/light-form";
@@ -19,7 +19,6 @@ const naira = (value: number) => `₦${value.toLocaleString("en-NG")}`;
 export function CancelModal({ onClose }: { onClose: () => void }) {
   const { work, now, slug, summary } = useWork();
   const dispatch = useAppDispatch();
-  const router = useRouter();
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
@@ -43,7 +42,7 @@ export function CancelModal({ onClose }: { onClose: () => void }) {
         {rows([["Tickets to refund", summary.sold.toLocaleString("en-NG")], ["Amount to refund", naira(money.refunds)]])}
         <div className="mt-4"><PreviewNote>Preview: no refunds or emails were sent. That starts once payments are connected.</PreviewNote></div>
         {summary.sold > 0 && <button type="button" className={`${wideBrand} mt-8`} onClick={report}><DocumentDownload size="1.25rem" /> Download refund report</button>}
-        <button type="button" className="mt-4 h-10 w-full cursor-pointer font-medium text-brand" onClick={() => router.push("/workspace")}>Back to my events</button>
+        <button type="button" className="mt-4 h-10 w-full cursor-pointer font-medium text-brand" onClick={() => goTo("/workspace")}>Back to my events</button>
       </Modal>
     );
   }

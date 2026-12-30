@@ -1,7 +1,7 @@
 "use client";
 
+import { goTo } from "@/components/brand/PageCurtain";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
@@ -22,7 +22,6 @@ function Part({ title, children }: { title?: string; children: ReactNode }) {
 
 /** Everything on one page, to check and change before publishing. */
 export function EventSummary() {
-  const router = useRouter();
   const dispatch = useAppDispatch();
   const publish = usePublish();
   const { ready, user, draft } = useAppSelector((state) => state.organizer);
@@ -37,7 +36,7 @@ export function EventSummary() {
     setProblem(text);
     if (text) return;
     if (!user) {
-      router.push("/signup?next=publish");
+      goTo("/signup?next=publish");
       return;
     }
     setPending(true);

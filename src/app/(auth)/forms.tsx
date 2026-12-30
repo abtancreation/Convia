@@ -1,8 +1,8 @@
 "use client";
 
+import { goTo } from "@/components/brand/PageCurtain";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ActionForm } from "@/components/ActionForm";
@@ -25,13 +25,12 @@ function samePasswords(data: FormData) {
 
 /** After signing in: publish the waiting event, or open the workspace. */
 function useContinue(publish: boolean) {
-  const router = useRouter();
   const dispatch = useAppDispatch();
   const publishDraft = usePublish();
   return async (user: User) => {
     dispatch(organizerActions.signedIn(user));
     if (publish) await publishDraft(user);
-    else router.push("/workspace");
+    else goTo("/workspace");
   };
 }
 
@@ -80,7 +79,6 @@ export function LoginForm({ publish }: { publish: boolean }) {
 }
 
 export function SignupForm({ publish }: { publish: boolean }) {
-  const router = useRouter();
   return (
     <>
       <PreviewNote>Preview: accounts aren’t connected yet and nothing is emailed. Don’t use a real password.</PreviewNote>
@@ -89,7 +87,7 @@ export function SignupForm({ publish }: { publish: boolean }) {
         action={async (d) => {
           samePasswords(d);
           await auth.signUp(value(d, "name"), value(d, "email"));
-          router.push(`/verify${query(publish)}`);
+          goTo(`/verify${query(publish)}`);
         }}
         after={<p className="text-center">Already have an account? <Link href={`/login${query(publish)}`} className="font-bold hover:underline">Log in</Link></p>}
       >
