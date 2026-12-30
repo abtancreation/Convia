@@ -68,7 +68,7 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
       <Modal key="done" title="Withdrawal Requested" intro={`Your withdrawal of ${naira(amount)} has been submitted.`} onClose={onClose}>
         <Image src="/events/logo-purple.svg" alt="" width={189} height={57} unoptimized className="mx-auto mb-8 size-24 object-cover object-left" />
         <div className="grid grid-cols-2 gap-4"><AccountTile account={account} />{arrival}</div>
-        <div className="mt-4"><PreviewNote>Preview: no money moves until payouts are connected.</PreviewNote></div>
+        <div className="mt-4"><PreviewNote always>Preview: no money moves until payouts are connected.</PreviewNote></div>
         <div className="mt-8 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Close</button><button type="button" className={wideBrand} onClick={() => onView(id)}>View Payout</button></div>
       </Modal>
     );
@@ -204,7 +204,7 @@ export function BankModal({ account, onClose }: { account?: BankAccount; onClose
       <Modal key="code" title="Edit Bank Account" intro="For your security, verify it’s you before changing where your money goes." onClose={onClose}>
         <form onSubmit={verify} className="flex flex-col gap-6">
           <p className="font-light">We’d send a code to <strong className="font-medium break-words">{user?.email}</strong>.</p>
-          <PreviewNote>Preview: no email was sent. Type any 6 digits.</PreviewNote>
+          <PreviewNote always>Preview: no email was sent. Type any 6 digits.</PreviewNote>
           <Text label="Enter verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} placeholder="123456" onText={(text) => { setCode(text.replace(/\D/g, "")); setError(""); }} />
           {error && <p role="alert" className={errorText}>{error}</p>}
           {buttons}
@@ -215,7 +215,7 @@ export function BankModal({ account, onClose }: { account?: BankAccount; onClose
   return (
     <Modal key="details" title={account ? "Edit Bank Account" : "Add Bank Account"} intro="Where your ticket money should be sent." onClose={onClose}>
       <form onSubmit={next} className="flex flex-col gap-6">
-        <PreviewNote>Preview: don’t use a real account number. Only the last 4 digits are kept, in this browser tab.</PreviewNote>
+        <PreviewNote always>Preview: don’t use a real account number. Only the last 4 digits are kept, in this browser tab.</PreviewNote>
         <Text label="Account Number" inputMode="numeric" autoComplete="off" maxLength={10} value={form.number} placeholder={account ? `•••• •• ${account.last4}` : "0123456789"} onText={(text) => change({ number: text.replace(/\D/g, "") })} />
         <Select label="Bank" value={form.bank} onText={(bank) => change({ bank })}>
           <option value="" disabled>Select bank</option>

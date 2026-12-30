@@ -1,13 +1,16 @@
 "use client";
 
 import { Add, ArrowRight2, Money, Profile2User, Setting2, StatusUp } from "iconsax-reactjs";
+import { toast } from "sonner";
 import Link from "next/link";
 import { useAppDispatch } from "@/hooks/store";
 import { useWork } from "@/hooks/useWork";
 import { formatCardDate } from "@/lib/dates";
 import { balance } from "@/lib/payouts";
+import { live } from "@/lib/live";
 import { logOut } from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
+import { workspaceActions } from "@/store/slices/workspaceSlice";
 import { wide, wideBrand } from "./ui";
 
 /** The phone's fourth tab: everything that doesn't fit in the tab bar. */
@@ -22,9 +25,15 @@ export function MoreMenu() {
   ];
 
   async function leave() {
-    await logOut();
+    try {
+      await logOut();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "We couldn’t log you out. Try again.");
+      return;
+    }
     // The sign-in check around the workspace then opens the log in page.
     dispatch(organizerActions.signedOut());
+    if (live) dispatch(workspaceActions.outdated());
   }
 
   return (

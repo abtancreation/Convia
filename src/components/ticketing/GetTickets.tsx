@@ -13,6 +13,7 @@ export function GetTickets({ event, preview = false }: { event: ConviaEvent; pre
   const state = useSaleState(event);
   const price = event.tiers.length ? startingPrice(event) : 0;
 
+  if (event.sample) return <p className={`${pill} bg-white/10 text-white/60`}>Sample event, not on sale</p>;
   if (event.tiers.length === 0) return <p className={`${pill} bg-white/10 text-white/60`}>Tickets aren’t on sale right now</p>;
   if (state === "sold_out") {
     return (

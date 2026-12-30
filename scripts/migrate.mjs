@@ -2,8 +2,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
 
+// On Vercel this runs before each live build, and quietly does nothing until a database is connected.
+if (process.argv.includes("--deploy") && (process.env.VERCEL_ENV !== "production" || !process.env.DATABASE_URL)) process.exit(0);
+
 // Migrations need a direct connection, not the pooled one.
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) {
   console.error("Set DATABASE_URL first.");
   process.exit(1);

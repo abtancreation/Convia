@@ -1,6 +1,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { firstUnfinished } from "@/lib/eventDraft";
+import { live } from "@/lib/live";
 import { newWorkspaceEvent } from "@/lib/workspace";
 import { publishEvent } from "@/services/organizerService";
 import { organizerActions } from "@/store/slices/organizerSlice";
@@ -24,7 +25,7 @@ export function usePublish() {
       }
       const slugs = events.map((work) => work.event.slug);
       const event = await publishEvent(draft, user, slugs);
-      dispatch(workspaceActions.eventAdded(newWorkspaceEvent(event, draft, Date.now())));
+      dispatch(live ? workspaceActions.outdated() : workspaceActions.eventAdded(newWorkspaceEvent(event, draft, Date.now())));
       dispatch(organizerActions.eventPublished(event));
       router.push("/create/published");
     },

@@ -17,7 +17,8 @@ type Props = {
 /** The white ticket. Every size follows its own width, so the page and the saved picture match. */
 export function TicketStub({ event, order, index, download = false, action }: Props) {
   const attendee = order.attendees[index] ?? order.attendees[0];
-  const ticketId = `${order.reference}-${index + 1}`;
+  const ticket = order.tickets?.[index];
+  const ticketId = ticket?.id ?? `${order.reference}-${index + 1}`;
   const image = event.wideBanner ?? event.cover ?? event.poster;
   const rows: [string, ReactNode][] = [
     ["Date", formatLongDate(event.startsAt)],
@@ -54,7 +55,7 @@ export function TicketStub({ event, order, index, download = false, action }: Pr
       {/* The two notches are cut out, so the page's colours show through. */}
       <div className="-mt-px bg-white py-[2cqw] [mask-composite:intersect] [mask-image:radial-gradient(circle_7.5cqw_at_0_50%,transparent_98%,black),radial-gradient(circle_7.5cqw_at_100%_50%,transparent_98%,black)]">
         <div className="flex items-center justify-center gap-[5.4cqw]">
-          <QRCodeSVG value={ticketId} title={`QR code for ticket ${ticketId}`} className="size-[30cqw]" />
+          <QRCodeSVG value={ticket?.qr ?? ticketId} title={`QR code for ticket ${ticketId}`} className="size-[30cqw]" />
           <div className={`w-[30cqw] font-light ${small}`}>
             <p>Scan this QR code at the entrance.</p>
             <p className="mt-[4cqw] text-[3.75cqw] leading-none font-medium break-words">ORDER<br />#{order.reference}</p>

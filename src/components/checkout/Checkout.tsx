@@ -20,7 +20,7 @@ import { TicketStep } from "./TicketStep";
 export function Checkout({ event }: { event: ConviaEvent }) {
   const router = useRouter();
   const checkout = useCheckout(event);
-  const { dispatch, tier, quantity, lines, ticketsChosen, attendees } = checkout;
+  const { dispatch, tier, quantity, lines, coupon, ticketsChosen, attendees } = checkout;
   const state = useSaleState(event);
   const [pending, setPending] = useState(false);
   const addToGuestList = useGuestList();
@@ -43,12 +43,17 @@ export function Checkout({ event }: { event: ConviaEvent }) {
   async function placeOrder(people: Attendee[], status: OrderStatus) {
     setPending(true);
     try {
-      const order = await createOrder({ ...lines, eventSlug: event.slug, tierName: tier.name, quantity, attendees: people, status });
-      if (status === "paid") addToGuestList(order);
+      const { reference, payAt, order } = await createOrder({ ...lines, eventSlug: event.slug, tierId: tier.id, tierName: tier.name, quantity, attendees: people, coupon, status });
+      if (payAt) {
+        // Paystack's own page takes the payment, then sends the buyer back to their ticket.
+        window.location.assign(payAt);
+        return;
+      }
+      if (order && status === "paid") addToGuestList(order);
       if (status !== "failed") dispatch(checkoutActions.completed());
-      goTo(`/tickets/${order.reference}`);
-    } catch {
-      toast.error("We couldn’t place your order. Try again.");
+      goTo(`/tickets/${reference}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "We couldn’t place your order. Try again.");
       setPending(false);
     }
   }

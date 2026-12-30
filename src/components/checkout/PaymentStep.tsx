@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useAppSelector } from "@/hooks/store";
 import type { useCheckout } from "@/hooks/useCheckout";
+import { live } from "@/lib/live";
 import { formatNaira } from "@/lib/money";
 import { organizerDiscount } from "@/lib/workspace";
 import { findCoupon } from "@/services/orderService";
@@ -35,7 +36,7 @@ export function PaymentStep({ event, checkout, pending, onPay }: Props) {
     const code = String(new FormData(e.currentTarget).get("coupon"));
     setChecking(true);
     try {
-      const found = (work && organizerDiscount(work, code, tier.name, Date.now())) ?? (await findCoupon(code));
+      const found = (!live && work && organizerDiscount(work, code, tier.name, Date.now())) || (await findCoupon(code, event.slug, tier.id));
       dispatch(checkoutActions.couponApplied(found));
       toast.success(`${found.code} applied: ${found.percentOff}% off`);
     } catch (error) {
@@ -68,7 +69,7 @@ export function PaymentStep({ event, checkout, pending, onPay }: Props) {
           </form>
         )}
 
-        <button type="button" disabled={pending} onClick={() => dialog.current?.showModal()} className={`${yellowPill} mt-8 cursor-pointer md:mt-10`}>
+        <button type="button" disabled={pending} onClick={() => (live ? onPay("pending") : dialog.current?.showModal())} className={`${yellowPill} mt-8 cursor-pointer md:mt-10`}>
           {pending ? "Please wait…" : "Proceed to Payment"}
         </button>
       </section>

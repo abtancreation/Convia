@@ -48,12 +48,12 @@ export function EventDetails({ event, back, preview = false }: Props) {
                 </p>
               )}
             </div>
-            <dl className="order-3 grid grid-cols-2 rounded-lg border border-white/15 bg-white/10 text-base leading-none lg:mt-10 [&_dd]:truncate [&_dd]:leading-tight">
-              <div className="flex h-12 min-w-0 items-center justify-center gap-3 px-3">
+            <dl className="order-3 grid grid-cols-[auto_1fr] rounded-lg border border-white/15 bg-white/10 text-sm sm:grid-cols-2 sm:text-base leading-none lg:mt-10 [&_dd]:truncate [&_dd]:leading-tight">
+              <div className="flex h-12 min-w-0 items-center justify-center gap-2 px-2 sm:gap-3 sm:px-3">
                 <dt><Calendar size="1.5rem" aria-label="Date" /></dt>
                 <dd>{formatCardDate(event.startsAt)}</dd>
               </div>
-              <div className="flex h-12 min-w-0 items-center justify-center gap-3 px-3">
+              <div className="flex h-12 min-w-0 items-center justify-center gap-2 px-2 sm:gap-3 sm:px-3">
                 <dt><Clock size="1.5rem" aria-label="Time" /></dt>
                 <dd>{formatCardTime(event.startsAt)}{event.endLabel && ` - ${event.endLabel}`}</dd>
               </div>

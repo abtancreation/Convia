@@ -129,7 +129,7 @@ export function MyEvents() {
               <Link href="/create?step=registration" className="flex h-12 items-center rounded-full bg-white px-6 font-medium text-black transition hover:bg-brand-50">Continue editing</Link>
             </li>
           )}
-          {shown.map((work, i) => <li key={work.event.slug}><EventCard work={work} look={looks[i % looks.length]} now={now} /></li>)}
+          {shown.map((work, i) => <li key={work.event.slug} className="min-w-0"><EventCard work={work} look={looks[i % looks.length]} now={now} /></li>)}
         </ul>
       ) : (
         <div className="mt-6 flex flex-col items-center rounded-3xl bg-white px-6 py-16 text-center text-black">

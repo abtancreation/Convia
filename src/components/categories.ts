@@ -19,4 +19,4 @@ export const categories = [
 /** The filter tabs on Explore Events, in the order the design shows them. */
 export const categoryTabs = ["Music", "Business", "Technology", "Arts & Culture", "Sports", "Education", "Lifestyle", "Community", "Food & Drink"];
 
-export const cities = ["Lagos", "Ibadan", "Abuja", "Port-Harcourt", "Online"];
+export { cities } from "@/lib/cities";

@@ -1,29 +1,41 @@
+import { cookies } from "next/headers";
 import { ZodError } from "zod";
 import { connect, type Db } from "./db";
+import { SESSION_DAYS, whoIs, type Account } from "./accounts";
 import type { Handlers } from "./jobs";
+import { resend, type Mailer } from "./mail";
+import { emailTickets } from "./orders";
 import { sendPayout } from "./payouts";
 import { paystack, type Paystack } from "./paystack";
 import { Problem } from "./problem";
 import { sendRefund } from "./refunds";
 
-type Backend = { db: Db; pay: Paystack; ticketSecret: string; site: string };
+type Backend = { db: Db; pay: Paystack; mail: Mailer | null; ticketSecret: string; site: string };
 const shared = globalThis as { conviaDb?: Db };
 
 /** Until the keys are added on Vercel, every endpoint says so and the website keeps its sample data. */
 export function backend(): Backend {
-  const { DATABASE_URL, PAYSTACK_SECRET_KEY, TICKET_SECRET, NEXT_PUBLIC_SITE_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
+  const { DATABASE_URL, PAYSTACK_SECRET_KEY, TICKET_SECRET, RESEND_API_KEY, MAIL_FROM, NEXT_PUBLIC_SITE_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
   if (!DATABASE_URL || !PAYSTACK_SECRET_KEY || !TICKET_SECRET) throw new Problem("The backend isn’t connected yet.", 503);
   shared.conviaDb ??= connect(DATABASE_URL, Number(process.env.DATABASE_POOL ?? 5));
   return {
     db: shared.conviaDb,
     pay: paystack(PAYSTACK_SECRET_KEY, process.env.PAYSTACK_URL),
+    mail: RESEND_API_KEY && MAIL_FROM ? resend(RESEND_API_KEY, MAIL_FROM, process.env.RESEND_URL) : null,
     ticketSecret: TICKET_SECRET,
     site: NEXT_PUBLIC_SITE_URL ?? (VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
   };
 }
 
-/** Work this server can do. "email.tickets" joins when a sender is connected; until then it waits in line. */
-export const handlers = ({ db, pay }: Backend): Handlers => ({
+/** For anything that can't be done without email. */
+export function mailer({ mail }: Backend): Mailer {
+  if (!mail) throw new Problem("Email isn’t connected yet.", 503);
+  return mail;
+}
+
+/** Work this server can do. Ticket emails wait in line until a sender is connected. */
+export const handlers = ({ db, pay, mail, site }: Backend): Handlers => ({
+  ...(mail && { "email.tickets": ({ order }) => emailTickets(db, mail, order, site) }),
   "refund.send": ({ refund }) => sendRefund(db, pay, refund),
   "payout.send": ({ payout }) => sendPayout(db, pay, payout),
 });
@@ -32,10 +44,14 @@ export const handlers = ({ db, pay }: Backend): Handlers => ({
 export async function reply(work: () => Promise<unknown>): Promise<Response> {
   const headers = { "Cache-Control": "no-store" };
   try {
-    return Response.json(await work(), { headers });
+    return Response.json((await work()) ?? { ok: true }, { headers });
   } catch (error) {
     if (error instanceof Problem) return Response.json({ error: error.message }, { status: error.status, headers });
-    if (error instanceof ZodError || error instanceof SyntaxError) return Response.json({ error: "Some details are missing or not right." }, { status: 400, headers });
+    if (error instanceof ZodError || error instanceof SyntaxError) {
+      // Our own messages are written for people; the library's are not.
+      const own = error instanceof ZodError ? error.issues.map((issue) => issue.message).find((message) => /^(Use|Check) /.test(message)) : undefined;
+      return Response.json({ error: own ?? "Some details are missing or not right." }, { status: 400, headers });
+    }
     console.error(error);
     return Response.json({ error: "Something went wrong. Please try again." }, { status: 500, headers });
   }
@@ -45,4 +61,38 @@ export function bearer(request: Request): string {
   const [kind, token] = (request.headers.get("authorization") ?? "").split(" ");
   if (kind !== "Bearer" || !token) throw new Problem("Sign in first.", 401);
   return token;
+}
+
+const SESSION = "convia_session";
+const SIGNUP = "convia_signup";
+const cookieOptions = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.INSECURE_COOKIES, path: "/" } as const;
+
+/** The visitor's address, as Vercel reports it. */
+export const ip = (request: Request) => request.headers.get("x-real-ip") ?? "unknown";
+
+/** Refuses a change that another website is trying to make with someone's login. */
+export function fromOurSite(request: Request): void {
+  const origin = request.headers.get("origin");
+  if (origin && new URL(origin).host !== request.headers.get("host")) throw new Problem("Not allowed.", 403);
+}
+
+export async function startSession(token: string): Promise<void> {
+  const jar = await cookies();
+  jar.set(SESSION, token, { ...cookieOptions, maxAge: SESSION_DAYS * 86_400 });
+  jar.delete(SIGNUP);
+}
+export async function endSession(): Promise<string | undefined> {
+  const jar = await cookies();
+  const token = jar.get(SESSION)?.value;
+  jar.delete(SESSION);
+  return token;
+}
+export const keepSignupKey = async (key: string) => { (await cookies()).set(SIGNUP, key, { ...cookieOptions, maxAge: 1800 }); };
+export const signupKey = async () => (await cookies()).get(SIGNUP)?.value ?? "";
+
+export const visitor = async (db: Db): Promise<Account | null> => whoIs(db, (await cookies()).get(SESSION)?.value);
+export async function member(db: Db): Promise<Account> {
+  const user = await visitor(db);
+  if (!user) throw new Problem("Log in first.", 401);
+  return user;
 }

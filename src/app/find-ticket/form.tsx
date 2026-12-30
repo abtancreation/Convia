@@ -28,7 +28,7 @@ export function FindTicketForm() {
   }
   return (
     <>
-      <ActionForm submitLabel="Send my tickets" kind="yellow" action={async () => { await sendMyTickets(); setSent(true); }}>
+      <ActionForm submitLabel="Send my tickets" kind="yellow" action={async (data) => { await sendMyTickets(String(data.get("email")).trim()); setSent(true); }}>
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
       </ActionForm>
       {browse}

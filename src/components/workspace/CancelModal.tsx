@@ -40,7 +40,7 @@ export function CancelModal({ onClose }: { onClose: () => void }) {
     return (
       <Modal key="done" title="Event cancelled" intro="Ticket sales have stopped and every entry point is closed." onClose={onClose}>
         {rows([["Tickets to refund", summary.sold.toLocaleString("en-NG")], ["Amount to refund", naira(money.refunds)]])}
-        <div className="mt-4"><PreviewNote>Preview: no refunds or emails were sent. That starts once payments are connected.</PreviewNote></div>
+        <div className="mt-4"><PreviewNote always>Preview: no refunds or emails were sent. That starts once payments are connected.</PreviewNote></div>
         {summary.sold > 0 && <button type="button" className={`${wideBrand} mt-8`} onClick={report}><DocumentDownload size="1.25rem" /> Download refund report</button>}
         <button type="button" className="mt-4 h-10 w-full cursor-pointer font-medium text-brand" onClick={() => goTo("/workspace")}>Back to my events</button>
       </Modal>

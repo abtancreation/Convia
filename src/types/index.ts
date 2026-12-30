@@ -38,6 +38,9 @@ export type ConviaEvent = {
   /** Where an online event happens. Only for people with a ticket. */
   link?: string;
   visibility?: "public" | "private";
+  cancelled?: boolean;
+  /** Shown to fill the site next to real events. It can’t be bought. */
+  sample?: boolean;
   /** Picture of the area around the venue. */
   map?: string;
 };
@@ -53,7 +56,7 @@ export type Attendee = {
   gender: string;
 };
 
-export type OrderStatus = "paid" | "pending" | "failed";
+export type OrderStatus = "paid" | "pending" | "failed" | "refunded";
 
 export type OrderLines = { subtotal: number; discount: number; fees: number; total: number };
 
@@ -68,6 +71,10 @@ export type Order = OrderLines & {
   attendees: Attendee[];
   status: OrderStatus;
   purchasedAt: string;
+  /** The real tickets, once the order is paid. `qr` is what the door scans. */
+  tickets?: { id: string; qr: string }[];
+  /** Where to finish paying, while that is still possible. */
+  payAt?: string;
 };
 
 export type EventFormat = "In-person" | "Virtual" | "Hybrid";

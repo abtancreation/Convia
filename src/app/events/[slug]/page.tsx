@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CancelledEvent } from "@/components/ticketing/CancelledEvent";
 import { EventDetails } from "@/components/ticketing/EventDetails";
 import { TicketingPage } from "@/components/ticketing/TicketingPage";
 import { formatEventDate } from "@/lib/dates";
@@ -22,7 +23,7 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
   if (!event) notFound();
   return (
     <TicketingPage>
-      <EventDetails event={event} />
+      {event.cancelled ? <CancelledEvent event={event} /> : <EventDetails event={event} />}
     </TicketingPage>
   );
 }

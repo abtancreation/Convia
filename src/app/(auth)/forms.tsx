@@ -10,6 +10,7 @@ import { PreviewNote } from "@/components/PreviewNote";
 import { Field } from "@/components/ui/Field";
 import { useAppDispatch } from "@/hooks/store";
 import { usePublish } from "@/hooks/usePublish";
+import { live } from "@/lib/live";
 import * as auth from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
 import type { User } from "@/types";
@@ -20,7 +21,7 @@ const lightLink = "flex h-12 items-center justify-center rounded-full bg-white p
 const query = (publish: boolean) => (publish ? "?next=publish" : "");
 
 function samePasswords(data: FormData) {
-  if (value(data, "password") !== value(data, "confirm")) throw new Error("The passwords don’t match.");
+  if (data.get("password") !== data.get("confirm")) throw new Error("The passwords don’t match.");
 }
 
 /** After signing in: publish the waiting event, or open the workspace. */
@@ -61,7 +62,7 @@ export function LoginForm({ publish }: { publish: boolean }) {
       <PreviewNote>Preview: accounts aren’t connected yet, so any email and password work. Don’t use a real password.</PreviewNote>
       <ActionForm
         submitLabel="Log in"
-        action={async (d) => next(await auth.logIn(value(d, "email")))}
+        action={async (d) => next(await auth.logIn(value(d, "email"), String(d.get("password"))))}
         after={<p className="text-center">Don’t have an account? <Link href={`/signup${query(publish)}`} className="font-bold hover:underline">Create one</Link></p>}
       >
         <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
@@ -86,7 +87,7 @@ export function SignupForm({ publish }: { publish: boolean }) {
         submitLabel={publish ? "Create Account & Publish" : "Create Account"}
         action={async (d) => {
           samePasswords(d);
-          await auth.signUp(value(d, "name"), value(d, "email"));
+          await auth.signUp(value(d, "name"), value(d, "email"), String(d.get("password")));
           goTo(`/verify${query(publish)}`);
         }}
         after={<p className="text-center">Already have an account? <Link href={`/login${query(publish)}`} className="font-bold hover:underline">Log in</Link></p>}
@@ -113,18 +114,27 @@ export function VerifyForm({ publish }: { publish: boolean }) {
       <ActionForm submitLabel="Verify Code" action={async (d) => next(await auth.verifyEmail(value(d, "code")))}>
         <Field label="Verification Code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" />
       </ActionForm>
+      {live && <p className="text-center font-light">No code yet? Check your spam folder, or <Link href={`/signup${query(publish)}`} className="font-bold hover:underline">sign up again</Link>.</p>}
     </>
   );
 }
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
+  async function resend() {
+    try {
+      await auth.requestPasswordReset(email);
+      toast.info(live ? "If there’s an account, a new link is on its way." : "Preview: no email was sent.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "We couldn’t send that. Try again.");
+    }
+  }
   if (email) {
     return (
       <>
         <PreviewNote>Preview: no email was sent, because accounts aren’t connected yet.</PreviewNote>
         <p className="font-light">If there’s an account for <strong className="font-semibold break-words">{email}</strong>, a reset link will arrive there. It works for 30 minutes. Check your spam folder if you don’t see it.</p>
-        <button type="button" onClick={() => { void auth.requestPasswordReset(); toast.info("Preview: no email was sent."); }} className={`${lightLink} cursor-pointer`}>Resend link</button>
+        <button type="button" onClick={resend} className={`${lightLink} cursor-pointer`}>Resend link</button>
         <Link href="/login" className={link}>Back to Log in</Link>
       </>
     );
@@ -134,7 +144,7 @@ export function ForgotPasswordForm() {
       <ActionForm
         submitLabel="Send reset link"
         action={async (d) => {
-          await auth.requestPasswordReset();
+          await auth.requestPasswordReset(value(d, "email"));
           setEmail(value(d, "email"));
         }}
       >
@@ -145,7 +155,7 @@ export function ForgotPasswordForm() {
   );
 }
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ resetKey }: { resetKey: string }) {
   const [done, setDone] = useState(false);
   if (done) {
     return (
@@ -162,7 +172,7 @@ export function ResetPasswordForm() {
         submitLabel="Save password"
         action={async (d) => {
           samePasswords(d);
-          await auth.resetPassword();
+          await auth.resetPassword(String(d.get("password")), resetKey);
           setDone(true);
         }}
       >

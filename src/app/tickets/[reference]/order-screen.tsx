@@ -11,11 +11,9 @@ import { glassPill, panel, yellowPill } from "@/components/checkout/styles";
 import { TopRow } from "@/components/ticketing/TopRow";
 import { TicketStub } from "@/components/tickets/TicketStub";
 import { useGuestList } from "@/hooks/useGuestList";
-import { getEvent } from "@/services/eventService";
-import { checkPayment, getOrder } from "@/services/orderService";
-import type { ConviaEvent, Order } from "@/types";
+import { live } from "@/lib/live";
+import { checkPayment, getOrder, type OpenOrder as Loaded } from "@/services/orderService";
 
-type Loaded = { order: Order; event: ConviaEvent };
 
 /** Everything that can follow a payment: the ticket, a payment still being checked, or one that failed. */
 export function OrderScreen({ reference }: { reference: string }) {
@@ -25,9 +23,8 @@ export function OrderScreen({ reference }: { reference: string }) {
   useEffect(() => {
     let active = true;
     async function load() {
-      const order = await getOrder(reference);
-      const event = order && (await getEvent(order.eventSlug));
-      if (active) setLoaded(order && event ? { order, event } : null);
+      const open = await getOrder(reference);
+      if (active) setLoaded(open);
     }
     load().catch(() => active && setLoaded(null));
     return () => {
@@ -35,12 +32,26 @@ export function OrderScreen({ reference }: { reference: string }) {
     };
   }, [reference]);
 
+  // Real payments confirm themselves within seconds, so keep looking for two minutes.
+  const waiting = live && loaded !== "loading" && loaded?.order.status === "pending";
+  useEffect(() => {
+    if (!waiting) return;
+    let left = 30;
+    const timer = setInterval(async () => {
+      left -= 1;
+      if (left <= 0) clearInterval(timer);
+      const open = await getOrder(reference).catch(() => null);
+      if (open && open.order.status !== "pending") setLoaded(open);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [waiting, reference]);
+
   if (loaded === "loading") {
     return <div aria-busy="true" aria-label="Loading your order" className="mx-auto mt-10 h-[40rem] w-full max-w-[44.25rem] animate-pulse rounded-3xl bg-white/10" />;
   }
   if (!loaded) {
     return (
-      <Message title="We can’t show this ticket here" text="Tickets open on the device that bought them. You can have yours sent to your email instead.">
+      <Message title="We can’t show this ticket here" text={live ? "Check the link, or have your tickets sent to your email." : "Tickets open on the device that bought them. You can have yours sent to your email instead."}>
         <Link href="/find-ticket" className={yellowPill}>Find my ticket</Link>
         <Link href="/events" className={glassPill}>Browse events</Link>
       </Message>
@@ -66,18 +77,29 @@ export function OrderScreen({ reference }: { reference: string }) {
     );
   }
 
+  if (order.status === "refunded") {
+    return (
+      <Message title="This order was refunded" text={`Your money goes back to the card or account you paid with. That can take a few working days. Order #${order.reference}`} details={summary}>
+        <Link href="/events" className={yellowPill}>Browse events</Link>
+        <Link href="/contact" className={glassPill}>Contact support</Link>
+      </Message>
+    );
+  }
+
   async function checkAgain() {
     try {
-      const checked = await checkPayment(order);
-      if (checked.status === "paid") addToGuestList(checked);
-      setLoaded({ event, order: checked });
+      const checked = await checkPayment({ order, event });
+      if (!live && checked.order.status === "paid") addToGuestList(checked.order);
+      if (live && checked.order.status === "pending") toast.info("Not confirmed yet. We’re still checking.");
+      setLoaded(checked);
     } catch {
       toast.error("We couldn’t check your payment. Try again in a minute.");
     }
   }
   return (
-    <Message title="Confirming your payment" text={`This can take a minute. Please don’t pay again while we check. Order #${order.reference}`} details={summary}>
+    <Message title="Confirming your payment" text={order.payAt ? `If you’ve paid, this can take a minute. Please don’t pay twice. If you haven’t, you can still finish. Order #${order.reference}` : `This can take a minute. Please don’t pay again while we check. Order #${order.reference}`} details={summary}>
       <button type="button" className={`${yellowPill} cursor-pointer`} onClick={checkAgain}>Check again</button>
+      {order.payAt && <a href={order.payAt} className={glassPill}>Finish paying</a>}
       <Link href="/contact" className={glassPill}>Contact support</Link>
     </Message>
   );
@@ -129,7 +151,7 @@ function Tickets({ order, event }: Loaded) {
       <div className="mx-auto mt-6 flex w-full max-w-[44.25rem] flex-col gap-5 lg:mt-10 lg:gap-10">
         <h1 className="sr-only">Your ticket for {event.title}</h1>
         <OrderBanner event={event} title="completed" />
-        {order.total > 0 && <p className="rounded-lg bg-yellow-tint px-4 py-3 text-center text-sm text-[#645116]">Sample ticket. No payment was taken, and it won’t work at a gate.</p>}
+        {!live && order.total > 0 && <p className="rounded-lg bg-yellow-tint px-4 py-3 text-center text-sm text-[#645116]">Sample ticket. No payment was taken, and it won’t work at a gate.</p>}
         <TicketStub
           event={event}
           order={order}

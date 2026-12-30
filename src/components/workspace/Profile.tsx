@@ -9,6 +9,7 @@ import { PreviewNote } from "@/components/PreviewNote";
 import { Text } from "@/components/ui/light-form";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { readCover } from "@/lib/cover";
+import { live } from "@/lib/live";
 import { saveProfile } from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
 
@@ -43,9 +44,9 @@ export function Profile() {
     setError(problem);
     if (problem) return;
     try {
-      dispatch(organizerActions.profileSaved(await saveProfile({ name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() || undefined, photo: form.photo || undefined })));
+      dispatch(organizerActions.profileSaved(await saveProfile({ name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() || undefined, photo: form.photo || undefined }, user, changing ? { current: passwords.current, next: passwords.next } : undefined)));
       setPasswords(noPasswords);
-      toast.success(changing ? "Profile saved. Passwords aren’t connected yet, so yours didn’t change." : "Profile saved");
+      toast.success(changing && live ? "Profile saved. Other devices were logged out." : changing ? "Profile saved. Passwords aren’t connected yet, so yours didn’t change." : "Profile saved");
     } catch (failed) {
       setError(failed instanceof Error ? failed.message : "We couldn’t save that. Try again.");
     }
@@ -65,7 +66,7 @@ export function Profile() {
               {form.photo && <button type="button" onClick={() => change({ photo: "" })} className="cursor-pointer text-sm font-medium text-danger hover:underline">Remove</button>}
             </div>
             <Text label="Full name" autoComplete="name" maxLength={60} value={form.name} onText={(name) => change({ name })} />
-            <Text label="Email" type="email" autoComplete="email" value={form.email} onText={(email) => change({ email })} />
+            <Text label="Email" type="email" autoComplete="email" value={form.email} readOnly={live} title={live ? "Your email can’t be changed yet" : undefined} onText={(email) => change({ email })} />
             <Text label="Phone number" type="tel" autoComplete="tel" required={false} value={form.phone} placeholder="+234 800 000 0000" onText={(phone) => change({ phone })} />
           </section>
           <section className="flex flex-col gap-6 rounded-2xl bg-white p-4 lg:p-0">

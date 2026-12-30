@@ -23,6 +23,8 @@ const workspaceSlice = createSlice({
   name: "workspace",
   initialState,
   reducers: {
+    /** Forgets what was loaded, so it is read again when next needed. */
+    outdated: () => initialState,
     loaded: (_, action: PayloadAction<Workspace>) => ({ ready: true, ...action.payload }),
     eventAdded(state, action: PayloadAction<WorkspaceEvent>) {
       state.events.unshift(action.payload);

@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { orderLines } from "../lib/sales";
-import { newReference, newTicketId } from "./codes";
+import type { Order } from "../types";
+import { newReference, newTicketId, qrText } from "./codes";
 import { many, one, tx, type Db, type Tx } from "./db";
+import { getEvent } from "./events";
 import { addJob } from "./jobs";
+import type { Mailer } from "./mail";
 import type { Payment, Paystack } from "./paystack";
 import { Problem } from "./problem";
 import { queueRefund } from "./refunds";
@@ -16,7 +19,7 @@ export const orderInput = z.object({
   ticketType: z.uuid(),
   quantity: z.int().min(1).max(10),
   buyer: person.extend({ phone: z.string().trim().max(30).optional() }),
-  attendees: z.array(person).max(10).default([]),
+  attendees: z.array(person.extend({ phone: z.string().trim().max(30).optional(), gender: z.string().max(30).optional() })).max(10).default([]),
   discount: z.string().trim().max(40).optional(),
 });
 export type OrderInput = z.input<typeof orderInput>;
@@ -200,4 +203,68 @@ export async function releaseExpired(db: Db, pay: Paystack, limit = 50): Promise
     released += 1;
   }
   return released;
+}
+
+const shown: Record<string, Order["status"]> = { pending: "pending", review: "pending", paid: "paid", expired: "failed", refund_due: "refunded", refunded: "refunded" };
+
+/** An order the way the ticket page shows it, in naira, with its event. */
+export async function showOrder(db: Db, reference: string, ticketSecret: string) {
+  const row = await one<{ slug: string; tier: string; quantity: number; attendees: { name: string; email: string }[]; subtotal: number; discount: number; fees: number; total: number; status: string; checkout_url: string | null; waiting: boolean; created_at: Date; paid_at: Date | null }>(
+    db,
+    `select e.slug, t.name as tier, o.quantity, o.attendees, o.subtotal, o.discount, o.fees, o.total, o.status, o.checkout_url, o.expires_at > now() as waiting, o.created_at, o.paid_at
+     from orders o join events e on e.id = o.event_id join ticket_types t on t.id = o.ticket_type_id where o.reference = $1`, [reference]);
+  if (!row) throw new Problem("We can’t find that order.", 404);
+  const tickets = await many<{ id: string; holder_name: string; holder_email: string }>(
+    db, "select t.id, t.holder_name, t.holder_email from tickets t join orders o on o.id = t.order_id where o.reference = $1 order by t.created_at, t.id", [reference]);
+  const people = tickets.length ? tickets.map((ticket) => ({ name: ticket.holder_name, email: ticket.holder_email })) : row.attendees;
+  const order: Order = {
+    reference, eventSlug: row.slug, tierName: row.tier, quantity: row.quantity,
+    // One name is kept whole; the pages print the two parts next to each other.
+    attendees: people.map(({ name, email }) => ({ firstName: name, lastName: "", email, phone: "", gender: "" })),
+    subtotal: row.subtotal / 100, discount: row.discount / 100, fees: row.fees / 100, total: row.total / 100,
+    status: shown[row.status], purchasedAt: (row.paid_at ?? row.created_at).toISOString(),
+    ...(row.status === "paid" && { tickets: tickets.map(({ id }) => ({ id, qr: qrText(id, ticketSecret) })) }),
+    ...(row.status === "pending" && row.waiting && row.checkout_url && { payAt: row.checkout_url }),
+  };
+  return { order, event: (await getEvent(db, row.slug))! };
+}
+
+/** What a code takes off, so checkout can show it. Taking the discount itself happens in createOrder. */
+export async function checkDiscount(db: Db, input: unknown): Promise<{ code: string; percentOff: number }> {
+  const { event, ticketType, code } = z.object({ event: z.string().max(200), ticketType: z.uuid(), code: z.string().trim().min(1).max(40) }).parse(input);
+  const row = await one<{ code: string; percent_off: number; name: string; right: boolean; early: boolean; late: boolean; left: number }>(
+    db,
+    `select d.code, d.percent_off, t.name, d.ticket_type_id = $2 as right, now() < d.starts_at as early, now() > d.ends_at as late, d.quantity - d.used as left
+     from discounts d join events e on e.id = d.event_id join ticket_types t on t.id = d.ticket_type_id where e.slug = $1 and d.code = upper($3)`, [event, ticketType, code]);
+  if (!row) throw new Problem("That code isn’t valid for this event.");
+  if (!row.right) throw new Problem(`That code is for ${row.name} tickets.`);
+  if (row.early) throw new Problem("That code isn’t active yet.");
+  if (row.late) throw new Problem("That code has ended.");
+  if (row.left <= 0) throw new Problem("That code has been used up.");
+  return { code: row.code, percentOff: row.percent_off };
+}
+
+type Mailed = { reference: string; title: string; starts_at: Date; tier: string; quantity: number; buyer_name: string; buyer_email: string };
+const day = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Sends the buyer the link to their tickets. */
+export async function emailTickets(db: Db, mail: Mailer, orderId: string, site: string): Promise<void> {
+  const order = await one<Mailed>(
+    db, "select o.reference, o.quantity, o.buyer_name, o.buyer_email, e.title, e.starts_at, t.name as tier from orders o join events e on e.id = o.event_id join ticket_types t on t.id = o.ticket_type_id where o.id = $1 and o.status = 'paid'", [orderId]);
+  if (!order) return;
+  const what = order.quantity === 1 ? `your ${order.tier} ticket` : `your ${order.quantity} ${order.tier} tickets`;
+  await mail({
+    to: order.buyer_email, subject: `Your ticket for ${order.title}`,
+    lines: [`Hi ${order.buyer_name}, ${what} for ${order.title} ${order.quantity === 1 ? "is" : "are"} ready.`, `${day.format(order.starts_at)}, Lagos time.`, "Open the link and show the QR code at the entrance. Keep this email private: anyone with the link can use your ticket."],
+    button: { label: order.quantity === 1 ? "View my ticket" : "View my tickets", url: `${site}/tickets/${order.reference}` },
+  }, `tickets-${order.reference}`);
+}
+
+/** "Find my ticket": emails links for everything coming up that this address bought. */
+export async function emailMyTickets(db: Db, mail: Mailer, input: unknown, site: string): Promise<void> {
+  const { email } = z.object({ email: z.email().max(200).toLowerCase() }).parse(input);
+  const orders = await many<{ reference: string; title: string }>(
+    db, "select o.reference, e.title from orders o join events e on e.id = o.event_id where o.buyer_email = $1 and o.status = 'paid' and e.ends_at > now() order by e.starts_at limit 20", [email]);
+  if (!orders.length) return;
+  await mail({ to: email, subject: "Your Convia tickets", lines: ["Here are your tickets. Keep this email private: anyone with a link can use the ticket.", ...orders.map((order) => `${order.title}: ${site}/tickets/${order.reference}`)] });
 }

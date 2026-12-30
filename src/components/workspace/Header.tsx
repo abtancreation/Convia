@@ -5,9 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
+import { live } from "@/lib/live";
 import { logOut } from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
+import { workspaceActions } from "@/store/slices/workspaceSlice";
 
 export const eventTabs = [
   { id: "", label: "All Events" },
@@ -54,9 +57,15 @@ export function Header() {
   const tabsOnPhone = home || path === `/workspace/${slug}`;
 
   async function leave() {
-    await logOut();
+    try {
+      await logOut();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "We couldn’t log you out. Try again.");
+      return;
+    }
     // The sign-in check around the workspace then opens the log in page.
     dispatch(organizerActions.signedOut());
+    if (live) dispatch(workspaceActions.outdated());
   }
 
   return (
