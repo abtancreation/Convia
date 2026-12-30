@@ -17,17 +17,19 @@ export function maxQuantity(tier: TicketTier): number {
 }
 
 /**
- * Service fee added at checkout. 6.8% is read from the design (₦6,800 on ₦100,000);
- * the backend must own the real rule.
+ * Service fee the buyer pays: 6% of the price plus ₦100 for each ticket. Free orders
+ * have no fee. The backend must apply the same rule, because it decides the charge.
  */
-export const FEE_RATE = 0.068;
+export const FEE_RATE = 0.06;
+export const FEE_PER_TICKET = 100;
 
 /** Preview of what the buyer pays. The server works out the amount that is charged. */
 export function orderLines(tier: TicketTier, quantity: number, coupon: Coupon | null = null): OrderLines {
   const subtotal = tier.price * quantity;
   const discount = coupon ? Math.round((subtotal * coupon.percentOff) / 100) : 0;
-  const fees = Math.round((subtotal - discount) * FEE_RATE);
-  return { subtotal, discount, fees, total: subtotal - discount + fees };
+  const price = subtotal - discount;
+  const fees = price > 0 ? Math.round(price * FEE_RATE) + FEE_PER_TICKET * quantity : 0;
+  return { subtotal, discount, fees, total: price + fees };
 }
 
 /** The cheapest ticket that can still be bought, or the cheapest one if none can. */

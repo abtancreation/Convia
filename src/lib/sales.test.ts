@@ -31,14 +31,15 @@ describe("sales rules", () => {
     expect(maxQuantity(event.tiers[0])).toBe(3);
     expect(maxQuantity({ ...event.tiers[0], price: 0 })).toBe(1);
   });
-  it("adds fees to the ticket price, as in the design", () => {
-    expect(orderLines(event.tiers[0], 2)).toEqual({ subtotal: 100000, discount: 0, fees: 6800, total: 106800 });
+  it("adds 6% and ₦100 for each ticket", () => {
+    expect(orderLines(event.tiers[0], 2)).toEqual({ subtotal: 100000, discount: 0, fees: 6200, total: 106200 });
   });
   it("takes a coupon off before fees", () => {
-    expect(orderLines(event.tiers[0], 1, { code: "A", percentOff: 10 })).toEqual({ subtotal: 50000, discount: 5000, fees: 3060, total: 48060 });
+    expect(orderLines(event.tiers[0], 1, { code: "A", percentOff: 10 })).toEqual({ subtotal: 50000, discount: 5000, fees: 2800, total: 47800 });
   });
   it("charges nothing for free tickets", () => {
     expect(orderLines({ ...event.tiers[0], price: 0 }, 1).total).toBe(0);
+    expect(orderLines(event.tiers[0], 2, { code: "ALL", percentOff: 100 }).total).toBe(0);
   });
   it("starts from the cheapest ticket still on sale", () => {
     const vip = { id: "v", name: "VIP", price: 150000, remaining: 2 };
