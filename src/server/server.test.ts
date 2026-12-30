@@ -189,11 +189,12 @@ describe.skipIf(!url)("with a database", () => {
 
   describe("the organizer's money", () => {
     const end = (s: Setup) => db.query("update events set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 second' where id = $1", [s.eventId]);
-    it("stays put until the event has ended", async () => {
+    it("is only part free before the event has ended, and can't be cancelled after", async () => {
       const s = await setUp();
       await buy(s, 2);
       const ask = () => requestPayout(db, { eventId: s.eventId, bankAccountId: s.bankId, amount: 60_000_00 });
-      await expect(ask()).rejects.toThrow("once your event has ended");
+      await expect(ask()).rejects.toThrow("Agree to pay");
+      await expect(requestPayout(db, { eventId: s.eventId, bankAccountId: s.bankId, amount: 60_000_00, agreed: true })).rejects.toThrow("up to ₦0");
       await end(s);
       await expect(cancelEvent(db, s.eventId, "Too late", false)).rejects.toThrow("already ended");
       await ask();

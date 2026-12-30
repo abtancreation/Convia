@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { cities } from "../lib/cities";
+import { TERMS_VERSION } from "../lib/terms";
 import { createSteps, draftToEvent, stepError } from "../lib/eventDraft";
 import type { CardTheme, ConviaEvent, EventChanges, EventDraft, EventWork, Guest, WorkspaceEvent } from "../types";
 import { many, one, tx, type Db, type Runner } from "./db";
 import { imageUrl, saveImage } from "./images";
 import { limit } from "./limits";
+import { allowances } from "./payouts";
 import { Problem } from "./problem";
 
 const text = (most: number) => z.string().max(most);
@@ -57,8 +59,8 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
     };
     const saved = await tx(db, async (t) => {
       const row = await one<{ id: string }>(
-        t, "insert into events (organization_id, slug, title, details, starts_at, ends_at, status, visibility) values ($1, $2, $3, $4, $5, $6, 'published', $7) on conflict (slug) do nothing returning id",
-        [org.organization_id, event.slug, event.title, details, event.startsAt, event.endsAt, draft.visibility]);
+        t, "insert into events (organization_id, slug, title, details, starts_at, ends_at, status, visibility, terms_version) values ($1, $2, $3, $4, $5, $6, 'published', $7, $8) on conflict (slug) do nothing returning id",
+        [org.organization_id, event.slug, event.title, details, event.startsAt, event.endsAt, draft.visibility, TERMS_VERSION]);
       if (!row) return false; // someone took that address a moment ago
       const [tier] = event.tiers;
       await t.query("insert into ticket_types (event_id, name, price, total, sales_end) values ($1, $2, $3, $4, $5)", [row.id, tier.name, tier.price * 100, tier.remaining, event.salesEndAt]);
@@ -125,7 +127,7 @@ const toGuest = (g: GuestRow): Guest => ({
 /** Everything about these events except their guests. */
 async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
   const ids = rows.map((row) => row.id);
-  const [discounts, entries, payouts, activity, clock] = await Promise.all([
+  const [discounts, entries, payouts, activity, money, clock] = await Promise.all([
     many<{ event_id: string; id: string; code: string; ticket_type_id: string; percent_off: number; quantity: number; used: number; starts_at: Date; ends_at: Date }>(db, "select * from discounts where event_id = any($1) order by code", [ids]),
     many<{ event_id: string; id: string; name: string; description: string; hours: number | null; status: "active" | "paused" | "closed"; opened_at: Date; types: string[]; staff: number }>(
       db,
@@ -136,6 +138,7 @@ async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
       db, "select p.*, b.id as account, b.bank_name, b.last4, b.account_name from payouts p join bank_accounts b on b.id = p.bank_account_id where p.event_id = any($1) order by p.created_at desc", [ids]),
     many<{ event_id: string; id: number; text: string; detail: string; at: Date }>(
       db, "select a.* from unnest($1::uuid[]) as e (id) cross join lateral (select * from activity where event_id = e.id order by id desc limit 10) a order by a.id desc", [ids]),
+    allowances(db, ids),
     one<{ now: Date }>(db, "select now() as now"),
   ]);
   const of = <T extends { event_id: string }>(list: T[], id: string) => list.filter((item) => item.event_id === id);
@@ -150,6 +153,8 @@ async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
       id: p.reference, amount: p.amount / 100, fee: p.fee / 100, account: { id: p.account, bank: p.bank_name, last4: p.last4, name: p.account_name },
       status: p.status === "sending" ? ("pending" as const) : (p.status as "paid"), sent: p.status === "sending" || undefined, requestedAt: p.created_at.toISOString(), settledAt: p.settled_at?.toISOString(), reason: p.reason ?? undefined,
     })),
+    // Rounded down, so nobody is offered money that isn't there.
+    money: of(money, row.id).map((m) => ({ available: Math.floor(m.available / 100), later: Math.floor(m.later / 100), debt: Math.ceil(m.debt / 100) }))[0],
     views: {}, muted: [], salesPaused: row.sales_paused, at: clock!.now.toISOString(),
     // Always present, so a change also clears what it should.
     cancelled: row.cancelled_at ? { reason: row.cancel_reason ?? "", at: row.cancelled_at.toISOString() } : undefined,

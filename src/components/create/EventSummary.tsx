@@ -2,6 +2,7 @@
 
 import { goTo } from "@/components/brand/PageCurtain";
 import Image from "next/image";
+import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
@@ -77,6 +78,7 @@ export function EventSummary() {
             <Part title="Date & Location"><WhenFields {...step} /></Part>
             <Part title="Registration"><RegistrationFields {...step} /></Part>
           </div>
+          <p className="text-sm leading-snug font-light lg:col-span-2">By publishing, you agree to the <Link href="/terms" target="_blank" className="font-medium underline">terms of use</Link>. If you cancel, buyers get their ticket money back, including any you already withdrew.</p>
           <button type="submit" disabled={pending} className={`${button} md:hidden`}>{pending ? "Publishing…" : "Publish Event"}</button>
         </div>
       </form>

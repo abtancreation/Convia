@@ -3,6 +3,7 @@
 import type { UnknownAction } from "@reduxjs/toolkit";
 import { DocumentDownload, Trash } from "iconsax-reactjs";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PreviewNote } from "@/components/PreviewNote";
@@ -39,8 +40,11 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const [error, setError] = useState("");
   const [id, setId] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const account = accounts.find((item) => item.id === accountId);
   const amount = Number(text);
+  /** Before the event has ended, the money may still be needed for refunds. */
+  const early = live && now < new Date(work.event.endsAt ?? work.event.startsAt).getTime();
   const fee = transferFee(amount);
 
   if (!account) {
@@ -61,7 +65,7 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
   async function confirm() {
     const next = nextPayoutId(work.payouts);
     const failed = await save(
-      { do: "payout.request", amount, accountId },
+      { do: "payout.request", amount, accountId, agreed: early ? agreed : undefined },
       workspaceActions.payoutRequested({ slug, payout: { id: next, amount, fee, account: account!, status: "pending", requestedAt: new Date().toISOString() } }),
     );
     if (failed) {
@@ -97,7 +101,13 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
         </dl>
         <p className="mt-2 text-sm font-light text-[#5c5c5c]">The bank transfer fee, with stamp duty from ₦10,000 up.</p>
         <div className="mt-6 grid grid-cols-2 gap-4"><AccountTile account={account} />{arrival}</div>
-        <div className="mt-8 grid grid-cols-[2fr_3fr] gap-4"><button type="button" className={wideSoft} onClick={() => setStep("amount")}>Go Back</button><button type="button" disabled={busy} className={wideBrand} onClick={confirm} aria-label="Confirm Withdrawal">{busy ? "Sending…" : "Confirm"}</button></div>
+        {early && (
+          <label className="mt-6 flex cursor-pointer gap-3 rounded-lg bg-yellow-tint p-4 text-sm leading-snug text-[#645116]">
+            <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-brand" />
+            <span>If this event is cancelled, I will pay this money back so buyers can be refunded, as the <Link href="/terms" target="_blank" className="font-medium underline">terms</Link> say.</span>
+          </label>
+        )}
+        <div className="mt-8 grid grid-cols-[2fr_3fr] gap-4"><button type="button" className={wideSoft} onClick={() => setStep("amount")}>Go Back</button><button type="button" disabled={busy || (early && !agreed)} className={wideBrand} onClick={confirm} aria-label="Confirm Withdrawal">{busy ? "Sending…" : "Confirm"}</button></div>
       </Modal>
     );
   }

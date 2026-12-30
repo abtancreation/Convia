@@ -35,7 +35,7 @@ const changeInput = z.discriminatedUnion("do", [
   }),
   z.object({ do: z.literal("sales.set"), paused: z.boolean(), startsAt: time, endsAt: time }),
   z.object({ do: z.literal("event.cancel"), reason: named(140) }),
-  z.object({ do: z.literal("payout.request"), amount: z.int().min(1).max(10_000_000_000), accountId: id }),
+  z.object({ do: z.literal("payout.request"), amount: z.int().min(1).max(10_000_000_000), accountId: id, agreed: z.boolean().optional() }),
   z.object({ do: z.literal("payout.cancel"), id: z.string().max(40) }),
 ]);
 type Change = z.output<typeof changeInput>;
@@ -74,7 +74,7 @@ export async function changeEvent(db: Db, user: { id: string }, slug: string, gi
     return done;
   }
   if (change.do === "payout.request") {
-    await requestPayout(db, { eventId: event.id, bankAccountId: change.accountId, amount: change.amount * 100, userId: user.id, wait: COOLING_MINUTES });
+    await requestPayout(db, { eventId: event.id, bankAccountId: change.accountId, amount: change.amount * 100, userId: user.id, wait: COOLING_MINUTES, agreed: change.agreed });
     await note(db, event.id, user.id, "Withdrawal requested", `₦${change.amount.toLocaleString("en-NG")}`);
     return done;
   }

@@ -11,15 +11,14 @@ import type { ConviaEvent } from "@/types";
 const recentEvents = unstable_cache(() => saved.listEvents(backend().db), ["events"], { revalidate: 30, tags: ["events"] });
 const recentEvent = unstable_cache(async (slug: string) => (await saved.getEvent(backend().db, slug)) ?? null, ["event"], { revalidate: 10, tags: ["events"] });
 
-/** Samples stay visible next to real events until there are enough to fill the page, but can't be bought. */
-const showOnly = (event: ConviaEvent): ConviaEvent => ({ ...event, sample: true });
 const pick = (slugs: string[]) => slugs.flatMap((slug) => samples.filter((event) => event.slug === slug));
 
-async function fill(slugs: string[]): Promise<ConviaEvent[]> {
+/** The soonest real events, those with a picture first. The pages fill any empty places themselves. */
+async function featured(slugs: string[]): Promise<ConviaEvent[]> {
   if (!live) return pick(slugs);
   // The home page must open even when the database can't be reached.
   const real = await recentEvents().catch((error) => { console.error(error); return []; });
-  return [...real.filter((event) => event.poster), ...pick(slugs).map(showOnly)].slice(0, slugs.length);
+  return real.toSorted((a, b) => Number(Boolean(b.poster)) - Number(Boolean(a.poster))).slice(0, slugs.length);
 }
 
 export async function listEvents(): Promise<ConviaEvent[]> {
@@ -27,12 +26,10 @@ export async function listEvents(): Promise<ConviaEvent[]> {
 }
 
 export async function getEvent(slug: string): Promise<ConviaEvent | undefined> {
-  const sample = samples.find((event) => event.slug === slug);
-  if (!live) return sample;
-  return (await recentEvent(slug)) ?? (sample && showOnly(sample));
+  return live ? ((await recentEvent(slug)) ?? undefined) : samples.find((event) => event.slug === slug);
 }
 
-/** The fanned cards at the top of the home page, left to right. */
-export const listSpotlightEvents = () => fill(["afrojuju-night", "detty-december-fest", "singles-hangout", "vibes-and-values", "indie-app-launchpad"]);
+/** The fanned cards at the top of the home page, left to right in the sample. */
+export const listSpotlightEvents = () => featured(["afrojuju-night", "detty-december-fest", "singles-hangout", "vibes-and-values", "indie-app-launchpad"]);
 
-export const listFeaturedEvents = () => fill(["detty-december-fest", "indie-app-launchpad", "afrojuju-night", "vibes-and-values"]);
+export const listFeaturedEvents = () => featured(["detty-december-fest", "indie-app-launchpad", "afrojuju-night", "vibes-and-values"]);

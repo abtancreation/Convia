@@ -2,9 +2,11 @@
 
 import { ArrowRight, Location, SearchNormal1 } from "iconsax-reactjs";
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 import { categories, categoryTabs, cities } from "@/components/categories";
 import { ExpandingEvents } from "@/components/landing/ExpandingEvents";
+import { FeaturedRow, fourCards } from "@/components/landing/FeaturedRow";
 import { SwipeTickets } from "@/components/SwipeTickets";
 import { TicketCard } from "@/components/TicketCard";
 import { filterEvents, isThisMonth, isUpcoming, noFilters, type EventFilters } from "@/lib/filterEvents";
@@ -159,12 +161,16 @@ export function ExploreEvents({ events, featured, now, category }: Props) {
               <Image src="/explore/empty.webp" alt="" width={218} height={200} className="h-auto w-[13.625rem]" />
               <h2 className="mt-4 text-3xl font-bold tracking-tight">Nothing here yet.</h2>
               <p className="max-w-[21.25rem] text-sm font-light text-white/80">
-                We couldn&apos;t find events matching your search. Try another search or explore what&apos;s happening nearby.
+                {upcoming.length ? "We couldn’t find events matching your search. Try another search or explore what’s happening nearby." : "No events are on sale right now. Yours could be the first."}
               </p>
-              <button type="button" onClick={showEverything} className={`${allButton} mt-4 cursor-pointer`}>
-                Explore All Events
-                <ArrowRight size="1.5rem" />
-              </button>
+              {upcoming.length ? (
+                <button type="button" onClick={showEverything} className={`${allButton} mt-4 cursor-pointer`}>
+                  Explore All Events
+                  <ArrowRight size="1.5rem" />
+                </button>
+              ) : (
+                <Link href="/create" className={`${allButton} mt-4`}>Create an Event <ArrowRight size="1.5rem" /></Link>
+              )}
             </div>
           ) : (
             <>
@@ -193,14 +199,14 @@ export function ExploreEvents({ events, featured, now, category }: Props) {
         </section>
       )}
 
-      <section className="mx-auto w-full max-w-[86rem] px-6 pt-14 md:pt-28 lg:pt-[7.5rem]">
+      {upcoming.length > 0 && <section className="mx-auto w-full max-w-[86rem] px-6 pt-14 md:pt-28 lg:pt-[7.5rem]">
         <h2 className={heading}>Featured events</h2>
-        <CardRow events={featured.filter((event) => isUpcoming(event, now))} />
+        <CardRow events={featured.filter((event) => isUpcoming(event, now))} fill />
         <button type="button" onClick={showEverything} className={`${allButton} mx-auto mt-10 cursor-pointer`}>
           Explore All Events
           <ArrowRight size="1.5rem" />
         </button>
-      </section>
+      </section>}
 
       <section className="mx-auto hidden w-full max-w-[86rem] px-6 pt-32 md:block lg:pt-[7.5rem]">
         <h2 className={heading}>Discover by category</h2>
@@ -228,19 +234,16 @@ export function ExploreEvents({ events, featured, now, category }: Props) {
 }
 
 /** Ticket cards: swiped sideways on phones, a grid on tablets, and a row that opens wide on desktop. */
-function CardRow({ events, twoRows = false }: { events: ConviaEvent[]; twoRows?: boolean }) {
+function CardRow({ events, twoRows = false, fill = false }: { events: ConviaEvent[]; twoRows?: boolean; /** Top up to four tickets with ideas. */ fill?: boolean }) {
+  const cards = fill ? fourCards(events) : events.map((event) => ({ key: event.slug, card: <TicketCard event={event} /> }));
   const rows = Array.from({ length: Math.ceil(events.length / 4) }, (_, i) => events.slice(i * 4, i * 4 + 4));
   return (
     <>
       <SwipeTickets className={`-mx-6 mt-4 grid snap-x snap-mandatory scroll-px-6 auto-cols-[15.625rem] grid-flow-col gap-4 overflow-x-auto px-6 py-4 md:mx-0 md:mt-12 md:auto-cols-auto md:grid-flow-row md:grid-cols-2 md:grid-rows-none md:overflow-visible md:px-0 lg:hidden ${twoRows ? "grid-rows-2" : ""}`}>
-        {events.map((event) => (
-          <li key={event.slug} className="snap-center md:mx-auto md:w-full md:max-w-[20.0625rem]">
-            <TicketCard event={event} />
-          </li>
-        ))}
+        {cards.map(({ key, card }) => <li key={key} className="snap-center md:mx-auto md:w-full md:max-w-[20.0625rem]">{card}</li>)}
       </SwipeTickets>
       <div className="mt-16 hidden flex-col gap-10 lg:flex">
-        {rows.map((row) => <ExpandingEvents key={row[0].slug} events={row} />)}
+        {fill ? <FeaturedRow events={events} /> : rows.map((row) => <ExpandingEvents key={row[0].slug} events={row} />)}
       </div>
     </>
   );

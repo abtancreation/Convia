@@ -1,7 +1,7 @@
 import { newReference } from "./codes";
 import { many, one, tx, type Db, type Tx } from "./db";
 import { addJob } from "./jobs";
-import { cancelWaitingPayouts, lockMoney } from "./payouts";
+import { cancelWaitingPayouts, lockMoney, lockOrganizer } from "./payouts";
 import type { Paystack } from "./paystack";
 import { Problem } from "./problem";
 
@@ -20,6 +20,7 @@ export async function cancelEvent(db: Db, eventId: string, reason: string, withF
   return tx(db, async (t) => {
     const event = await one(t, "update events set status = 'cancelled', cancelled_at = now(), cancel_reason = $2 where id = $1 and status = 'published' and ends_at > now() returning id", [eventId, reason]);
     if (!event) throw new Problem("This event has already ended or was cancelled.", 409);
+    await lockOrganizer(t, eventId);
     await lockMoney(t, eventId);
     await cancelWaitingPayouts(t, eventId);
     await t.query("update entry_points set status = 'closed', changed_at = now() where event_id = $1", [eventId]);

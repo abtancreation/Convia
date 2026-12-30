@@ -9,7 +9,7 @@ import type { Mail } from "./mail";
 import { changeEvent } from "./manage";
 import { emailCancelled, emailPayout } from "./notices";
 import { createOrder } from "./orders";
-import { automaticPayouts } from "./payouts";
+import { allowances, automaticPayouts } from "./payouts";
 import type { Paystack } from "./paystack";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -237,7 +237,6 @@ describe.skipIf(!url)("changing an event", () => {
       await confirmAccount(db, p.owner.id, { id, code });
       const [bank] = (await moneySettings(db, p.owner.id)).accounts;
       const ask = () => p.change({ do: "payout.request", amount: 5_000, accountId: bank.id });
-      await expect(ask()).rejects.toThrow("once your event has ended");
       await p.finish(8_000_00);
       await ask();
       const [payout] = (await p.work()).payouts;
@@ -259,6 +258,33 @@ describe.skipIf(!url)("changing an event", () => {
       await other.finish(9_000_00);
       await expect(other.change({ do: "payout.request", amount: 5_000, accountId: bank.id })).rejects.toThrow("one of your bank accounts");
       await expect(other.change({ do: "payout.cancel", id: payout.id })).rejects.toMatchObject({ status: 404 });
+    });
+
+    it("lets part of the sales go early, with a promise to pay it back", async () => {
+      const p = await party();
+      const { id, code } = await account(p.owner);
+      await confirmAccount(db, p.owner.id, { id, code });
+      const [bank] = (await moneySettings(db, p.owner.id)).accounts;
+      const sell = (event: string, kobo: number, when: string) => db.query(`insert into ledger (event_id, kind, amount, source_id, created_at) values ($1, 'sale', $2, gen_random_uuid(), now() - interval '${when}')`, [event, kobo]);
+      const ask = (amount: number, agreed?: boolean) => p.change({ do: "payout.request", amount, accountId: bank.id, agreed });
+      await sell(p.id, 100_000_00, "2 days");
+      await sell(p.id, 40_000_00, "1 hour"); // Paystack hasn't handed this over yet
+      expect((await p.work()).money).toEqual({ available: 50_000, later: 90_000, debt: 0 });
+      await expect(ask(20_000)).rejects.toThrow("Agree to pay");
+      await expect(ask(50_001, true)).rejects.toThrow("up to ₦50,000");
+      const tries = await Promise.allSettled([ask(30_000, true), ask(30_000, true), ask(30_000, true)]);
+      expect(tries.filter((t) => t.status === "fulfilled")).toHaveLength(1);
+      expect((await p.work()).money).toEqual({ available: 20_000, later: 90_000, debt: 0 });
+      expect(await one(db, "select terms_version is not null as kept from payouts where event_id = $1", [p.id])).toEqual({ kept: true });
+
+      // The money left, then the event is cancelled: the organizer's other event pays for it first.
+      await db.query("update payouts set status = 'paid' where event_id = $1", [p.id]);
+      await db.query("insert into ledger (event_id, kind, amount, source_id) values ($1, 'refund', -14000000, gen_random_uuid())", [p.id]);
+      await db.query("update events set status = 'cancelled' where id = $1", [p.id]);
+      const other = (await one<{ id: string }>(db, "insert into events (organization_id, slug, title, starts_at, ends_at, status) values ($1, $2, 'Next', now() - interval '2 days', now() - interval '1 day', 'published') returning id", [p.owner.org, randomUUID()]))!;
+      await sell(other.id, 45_000_00, "2 days");
+      expect(await allowances(db, [other.id])).toMatchObject([{ available: 15_000_00, debt: 30_000_00 }]);
+      expect(await allowances(db, [p.id])).toMatchObject([{ available: 0, later: 0, debt: 0 }]);
     });
 
     it("pays out by itself when asked to, once", async () => {

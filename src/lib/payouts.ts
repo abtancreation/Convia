@@ -2,6 +2,8 @@ import { live } from "./live";
 import type { BankAccount, Payout, PayoutStatus, WorkspaceEvent } from "../types";
 
 const HOUR = 3_600_000;
+/** The part of its ticket sales an event can withdraw before it has ended. The rest waits, for refunds. */
+export const EARLY_SHARE = 0.5;
 /** How long the design says a withdrawal takes. */
 export const PAYOUT_HOURS = 24;
 
@@ -36,9 +38,14 @@ export function balance(work: WorkspaceEvent, now: number) {
   const paidOut = total("paid");
   const net = sales - refunds;
   const rest = net - processing - paidOut;
-  // Real money stays until the event is over, in case buyers need refunds.
-  const waiting = live && !work.cancelled && now < time(work.event.endsAt ?? work.event.startsAt);
-  return { sales, refunds, net, processing, paidOut, /** Earned, but not yours to withdraw before the event has ended. */ later: waiting ? Math.max(0, rest) : 0, available: waiting ? 0 : Math.max(0, rest), /** Already withdrawn, but needed for refunds. */ owed: Math.max(0, -rest) };
+  return { sales, refunds, net, processing, paidOut, 
+    // For real events the backend says how much, because it knows about every rule.
+    available: work.money ? work.money.available : Math.max(0, rest),
+    /** Earned, but not to be withdrawn yet. */
+    later: work.money?.later ?? 0,
+    /** Owed to Convia by the organizer's other events. */
+    debt: work.money?.debt ?? 0,
+    /** Already withdrawn, but needed for refunds. */ owed: Math.max(0, -rest) };
 }
 
 /** Why an amount can't be withdrawn, or null when it can. */

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
 import { formatEventDate, formatShortTime } from "@/lib/dates";
-import { balance, maskAccount, payoutStatus, timeLeft } from "@/lib/payouts";
+import { balance, EARLY_SHARE, maskAccount, payoutStatus, timeLeft } from "@/lib/payouts";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { BankAccount, PayoutStatus } from "@/types";
 import { BankModal, payoutLabel, PayoutModal, PayoutSettingsModal, WithdrawModal } from "./PayoutModals";
@@ -80,7 +80,8 @@ export function Payouts() {
         ))}
       </dl>
 
-      {money.later > 0 && <p className="mt-4 rounded-lg bg-white p-4 leading-tight">You can withdraw {naira(money.later)} once your event has ended, on {formatEventDate(work.event.endsAt ?? work.event.startsAt)}. Until then we keep it safe for refunds.</p>}
+      {money.later > 0 && <p className="mt-4 rounded-lg bg-white p-4 leading-tight">You can withdraw up to {EARLY_SHARE * 100}% of your sales before the event ends. New sales count after a day. The other {naira(money.later)} opens on {formatEventDate(work.event.endsAt ?? work.event.startsAt)}, when your event ends.</p>}
+      {money.debt > 0 && <p role="alert" className="mt-4 rounded-lg bg-[#fdeceb] p-4 leading-tight text-[#b3261e]">A cancelled event of yours owes {naira(money.debt)} for refunds, so we hold that back here until it is paid.</p>}
       {money.owed > 0 && <p role="alert" className="mt-4 rounded-lg bg-[#fdeceb] p-4 leading-tight text-[#b3261e]">You already withdrew {naira(money.owed)} that is needed for refunds. Convia will ask you to pay it back.</p>}
 
       <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-6">

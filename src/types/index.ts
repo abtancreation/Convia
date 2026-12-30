@@ -39,8 +39,6 @@ export type ConviaEvent = {
   link?: string;
   visibility?: "public" | "private";
   cancelled?: boolean;
-  /** Shown to fill the site next to real events. It can’t be bought. */
-  sample?: boolean;
   /** Picture of the area around the venue. */
   map?: string;
 };
@@ -205,6 +203,8 @@ export type WorkspaceEvent = {
   muted: string[];
   salesPaused: boolean;
   cancelled?: { reason: string; at: string };
+  /** What can be withdrawn now, what has to wait for the event to end, and what other events still owe. In naira. */
+  money?: { available: number; later: number; debt: number };
   /** When the backend read this, so the next look only asks for what changed. */
   at?: string;
 };

@@ -2,9 +2,8 @@ import { ArrowRight } from "iconsax-reactjs";
 import Link from "next/link";
 import { categories } from "@/components/categories";
 import { SwipeTickets } from "@/components/SwipeTickets";
-import { TicketCard } from "@/components/TicketCard";
 import type { ConviaEvent } from "@/types";
-import { ExpandingEvents } from "./ExpandingEvents";
+import { FeaturedRow, fourCards } from "./FeaturedRow";
 
 export function Discover({ events }: { events: ConviaEvent[] }) {
   return (
@@ -23,14 +22,10 @@ export function Discover({ events }: { events: ConviaEvent[] }) {
         ))}
       </ul>
       <SwipeTickets className="-mx-6 mt-12 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 py-4 lg:hidden">
-        {events.map((event) => (
-          <li key={event.slug} className="w-[15.625rem] shrink-0 snap-start">
-            <TicketCard event={event} />
-          </li>
-        ))}
+        {fourCards(events).map(({ key, card }) => <li key={key} className="w-[15.625rem] shrink-0 snap-start">{card}</li>)}
       </SwipeTickets>
       <div className="mt-[6.25rem] hidden lg:block">
-        <ExpandingEvents events={events} />
+        <FeaturedRow events={events} />
       </div>
       <div className="mt-8 flex justify-center md:mt-10">
         <Link href="/events" className="flex items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white md:h-14 md:gap-3 md:px-10 md:py-0 md:text-base">

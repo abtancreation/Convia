@@ -1,9 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
+import { IdeaCard, ideas } from "@/components/IdeaCard";
 import { TicketCard } from "@/components/TicketCard";
 import type { ConviaEvent } from "@/types";
 import { HeroFan } from "./HeroFan";
 import { LandingHeader } from "./LandingHeader";
+
+/** Five tickets. With fewer events they take the middle places, and ideas stand at the edges. */
+function fan(events: ConviaEvent[]) {
+  if (events.length >= 5) return events.slice(0, 5).map((event) => <TicketCard key={event.slug} event={event} stacked />);
+  const cards = ideas.map((idea) => <IdeaCard key={idea.title} idea={idea} stacked />);
+  [2, 1, 3, 0].slice(0, events.length).forEach((place, i) => { cards[place] = <TicketCard key={events[i].slug} event={events[i]} stacked />; });
+  return cards;
+}
 
 export function Hero({ events }: { events: ConviaEvent[] }) {
   return (
@@ -27,7 +36,7 @@ export function Hero({ events }: { events: ConviaEvent[] }) {
           Explore Events
         </Link>
       </div>
-      <HeroFan cards={events.map((event) => <TicketCard key={event.slug} event={event} stacked />)} />
+      <HeroFan cards={fan(events)} />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-64 bg-gradient-to-t from-black via-black/85 to-transparent md:h-96" />
       <p className="relative z-[4] -mt-20 px-6 pb-12 text-center text-sm font-light md:-mt-32 md:text-2xl lg:-mt-[2.5625rem] lg:leading-none">
         Trusted by organizers creating experiences for thousands.
