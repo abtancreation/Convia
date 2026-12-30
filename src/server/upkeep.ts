@@ -1,5 +1,6 @@
 import { one, type Db } from "./db";
 import { runJobs, type Handlers } from "./jobs";
+import { queueReminders } from "./messages";
 import { releaseExpired } from "./orders";
 import { automaticPayouts } from "./payouts";
 import type { Paystack } from "./paystack";
@@ -12,7 +13,8 @@ export async function runUpkeep(db: Db, pay: Paystack, handlers: Handlers) {
   const messages = await readMessages(db, pay, 100);
   const released = await releaseExpired(db, pay);
   const payouts = await automaticPayouts(db);
-  return { messages, released, payouts, jobs: await runJobs(db, handlers, 50) };
+  const reminders = await queueReminders(db);
+  return { messages, released, payouts, reminders, jobs: await runJobs(db, handlers, 50) };
 }
 
 /** True for one caller a minute, however many servers ask. */

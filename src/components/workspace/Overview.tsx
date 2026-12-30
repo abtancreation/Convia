@@ -3,20 +3,23 @@
 import { Add, Calendar, Clock, Edit2, Eye, InfoCircle, Location, Send2, TickCircle } from "iconsax-reactjs";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo } from "react";
-import { toast } from "sonner";
+import { useMemo, useState } from "react";
+import { HostPicture } from "@/components/ui/HostPicture";
 import { useAppSelector } from "@/hooks/store";
 import { useWork } from "@/hooks/useWork";
 import { formatAgo, formatCardDate, formatCardTime } from "@/lib/dates";
 import { formatCompactNaira, formatNaira } from "@/lib/money";
 import { listActivity, listNotices, listOrders, percent } from "@/lib/workspace";
 import { Breakdown } from "./Breakdown";
+import { HostsModal } from "./HostsModal";
+import { InviteModal } from "./InviteModal";
 import { card, cardTitle, EventLink, Metrics, PageHeader, previewPath, small, smallBlack, smallWhite, Table } from "./ui";
 
-const soon = (what: string) => toast.info(`${what} isn’t connected yet.`);
-
 export function Overview() {
-  const { work, now, summary, base } = useWork();
+  const { work, now, summary, base, edits } = useWork();
+  const [open, setOpen] = useState<"invite" | "hosts" | null>(null);
+  const { sent, joined } = work.invites ?? { sent: 0, joined: 0 };
+  const ended = new Date(work.event.endsAt ?? work.event.startsAt).getTime() < now;
   const user = useAppSelector((state) => state.organizer.user);
   const { event } = work;
   const orders = useMemo(() => listOrders(work).slice(0, 4), [work]);
@@ -56,26 +59,33 @@ export function Overview() {
             <div className="flex items-center justify-between px-6 py-3.5">
               <div>
                 <h2 className="text-xl leading-none font-medium">Invite Guest</h2>
-                <p className="mt-2 text-sm leading-none font-light">Invite subscribers, contacts and past guests via email or SMS.</p>
+                <p className="mt-2 text-sm leading-none font-light">Invite contacts and past guests by email.</p>
               </div>
-              <button type="button" onClick={() => soon("Inviting guests")} className={smallBlack}><Add size="1rem" /> Invite Guest</button>
+              {edits && !work.cancelled && !ended && <button type="button" onClick={() => setOpen("invite")} className={smallBlack}><Add size="1rem" /> Invite Guest</button>}
             </div>
             <div className="bg-line px-6 py-3 text-[#545454]">
-              <p className="font-medium">No invite sent yet</p>
-              <p className="mt-0.5 text-sm font-light">You can invite subscribers, contacts and past guests to the event.</p>
+              <p className="font-medium">{sent ? `${sent.toLocaleString("en-NG")} invited` : "No invite sent yet"}</p>
+              <p className="mt-0.5 text-sm font-light">{sent ? `${joined.toLocaleString("en-NG")} of them ${joined === 1 ? "has" : "have"} a ticket.` : "You can invite contacts and past guests to the event."}</p>
             </div>
           </div>
 
           <div className="hidden rounded-xl bg-white px-6 py-4 lg:block">
             <div className="flex items-center justify-between">
               <h2 className="text-xl leading-none font-medium">Hosts</h2>
-              <button type="button" onClick={() => soon("Adding hosts")} className={smallBlack}><Add size="1rem" /> Add Hosts</button>
+              {edits && !work.cancelled && <button type="button" onClick={() => setOpen("hosts")} className={smallBlack}>{event.hosts?.length ? <><Edit2 size="1rem" /> Edit Hosts</> : <><Add size="1rem" /> Add Hosts</>}</button>}
             </div>
             <div className="mt-4 flex items-center gap-3">
               <Image src={user?.photo ?? "/events/avatar-a.webp"} alt="" width={160} height={160} unoptimized={Boolean(user?.photo)} className="size-10 rounded-full object-cover" />
               <p className="min-w-0 flex-1 text-sm leading-tight"><strong className="block truncate font-medium">{user?.name}</strong><span className="block truncate font-light">{user?.email}</span></p>
               <span className="rounded-full bg-[#ff93f0] px-3 py-1.5 text-xs leading-none">Creator</span>
             </div>
+            {event.hosts?.map((host, i) => (
+              <div key={i} className="mt-3 flex items-center gap-3">
+                <HostPicture {...host} />
+                <p className="min-w-0 flex-1 truncate text-sm font-medium">{host.name}</p>
+                <span className="rounded-full bg-panel px-3 py-1.5 text-xs leading-none">Host</span>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -132,6 +142,8 @@ export function Overview() {
           </ul>
         </section>
       </div>
+      {open === "invite" && <InviteModal onClose={() => setOpen(null)} />}
+      {open === "hosts" && <HostsModal onClose={() => setOpen(null)} />}
     </>
   );
 }

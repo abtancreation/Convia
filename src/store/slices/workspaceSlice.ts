@@ -129,6 +129,12 @@ const workspaceSlice = createSlice({
       const work = find(state, payload.slug);
       if (work) work.muted = payload.muted;
     },
+    guestsInvited(state, { payload }: For<{ count: number; at: string }>) {
+      const work = find(state, payload.slug);
+      if (!work) return;
+      work.invites = { sent: (work.invites?.sent ?? 0) + payload.count, joined: work.invites?.joined ?? 0 };
+      note(work, "Guests invited", `${payload.count} ${payload.count === 1 ? "person" : "people"}`, payload.at);
+    },
     eventCancelled(state, { payload }: For<{ reason: string; at: string }>) {
       const work = find(state, payload.slug);
       if (!work || work.cancelled) return;

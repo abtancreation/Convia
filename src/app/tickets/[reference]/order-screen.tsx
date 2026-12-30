@@ -162,6 +162,12 @@ function Tickets({ order, event }: Loaded) {
             </button>
           }
         />
+        {event.link && (
+          <div className="flex flex-col gap-3 rounded-2xl bg-white/10 p-6 text-center">
+            <p className="leading-tight font-light">Join online when it starts. Keep this link to yourself.</p>
+            <a href={event.link} target="_blank" rel="noreferrer" className={yellowPill}>Join online</a>
+          </div>
+        )}
         <div className="flex flex-col gap-3">
           <button type="button" disabled={saving} onClick={download} className={`${yellowPill} cursor-pointer lg:hidden`}>{saving ? "Saving…" : "Download Ticket"}</button>
           {order.quantity > 1 && (

@@ -1,12 +1,14 @@
 import { z } from "zod";
 import type { Role } from "../lib/access";
 import { cities } from "../lib/cities";
+import { optional } from "../lib/notices";
 import { formatCardTime } from "../lib/dates";
 import { cityOf } from "../lib/eventDraft";
 import { many, one, tx, type Db, type Tx } from "./db";
 import { invitePhone } from "./door";
 import { tidyQuestions, type Details } from "./events";
 import { imageUrl, saveImage } from "./images";
+import { announceChange, guestInput, inviteGuests } from "./messages";
 import { cancelPayout, COOLING_MINUTES, requestPayout } from "./payouts";
 import { Problem } from "./problem";
 import { cancelEvent } from "./refunds";
@@ -32,10 +34,13 @@ const changeInput = z.discriminatedUnion("do", [
     title: named(120).optional(), description: named(10_000).optional(), categories: z.array(named(60)).min(1).max(5).optional(), visibility: z.enum(["public", "private"]).optional(),
     format: z.enum(["In-person", "Virtual", "Hybrid"]).optional(), venue: z.string().trim().max(500).optional(), link: z.string().trim().max(500).optional(),
     startsAt: time.optional(), endsAt: time.optional(),
+    hosts: z.array(z.object({ name: named(60), photo: picture })).max(10, "Use at most 10 hosts.").optional(),
     pictures: z.object({ wide: picture, cover: picture }).optional(), host: named(60).optional(),
     registration: z.object({ collectPhone: z.boolean(), collectGender: z.boolean(), detailsFrom: z.enum(["buyer", "each"]), questions: z.array(z.string().max(150)).max(20) }).optional(),
   }),
   z.object({ do: z.literal("sales.set"), paused: z.boolean(), startsAt: time, endsAt: time }),
+  guestInput.extend({ do: z.literal("guests.invite") }),
+  z.object({ do: z.literal("muted.set"), muted: z.array(z.enum(optional)).max(optional.length) }),
   z.object({ do: z.literal("event.cancel"), reason: named(140) }),
   z.object({ do: z.literal("payout.request"), amount: z.int().min(1).max(10_000_000_000), accountId: id, agreed: z.boolean().optional() }),
   z.object({ do: z.literal("payout.cancel"), id: z.string().max(40) }),
@@ -61,7 +66,7 @@ export async function managedEvent(db: Db | Tx, userId: string, slug: string, lo
 }
 
 /** Makes one change after checking who is asking and whether it still makes sense. */
-export async function changeEvent(db: Db, user: { id: string }, slug: string, given: unknown): Promise<{ eventId: string; role: Role; link?: string }> {
+export async function changeEvent(db: Db, user: { id: string }, slug: string, given: unknown): Promise<{ eventId: string; role: Role; link?: string; invited?: number }> {
   const change = changeInput.parse(given);
   const event = await managedEvent(db, user.id, slug);
   if (!(rolesFor[change.do] ?? editors).includes(event.role)) throw new Problem("You don’t have access to do that. Ask the owner of this event.", 403);
@@ -94,14 +99,20 @@ export async function changeEvent(db: Db, user: { id: string }, slug: string, gi
 
   // Pictures are saved first, so a slow upload never holds up ticket sales.
   const pictures = change.do === "event.save" && change.pictures ? { coverId: await pictureId(db, user.id, change.pictures.cover, event.details.coverId), wideId: await pictureId(db, user.id, change.pictures.wide, event.details.wideId) } : {};
+  const hosts = change.do === "event.save" && change.hosts ? await hostList(db, user.id, change.hosts, event.details.hosts) : undefined;
+  let invited: number | undefined;
   await tx(db, async (t) => {
     // One change to an event at a time.
     const now = await managedEvent(t, user.id, slug, true);
     if (now.status !== "published") throw new Problem("This event was cancelled, so it can’t be changed.", 409);
-    const [text, detail] = await apply(t, now, change, pictures);
+    if (change.do === "guests.invite") {
+      invited = await inviteGuests(t, now, user.id, change);
+      return note(t, event.id, user.id, "Guests invited", `${invited.toLocaleString("en-NG")} ${invited === 1 ? "person" : "people"}`);
+    }
+    const [text, detail] = await apply(t, now, change, { ...pictures, hosts });
     if (text) await note(t, event.id, user.id, text, detail);
   });
-  return done;
+  return { ...done, invited };
 }
 
 const note = (db: Db | Tx, eventId: string, userId: string, text: string, detail = "") =>
@@ -113,7 +124,16 @@ async function pictureId(db: Db, userId: string, given: string | undefined, now:
   return now && given === imageUrl(now) ? now : undefined;
 }
 
-function apply(t: Tx, event: Managed, change: Change, pictures: { coverId?: string; wideId?: string }): Promise<[text: string, detail?: string]> {
+type Saved = { coverId?: string; wideId?: string; hosts?: Details["hosts"] };
+
+/** Keeps the pictures that are already there and saves the new ones. */
+const hostList = (db: Db, userId: string, given: { name: string; photo?: string }[], now: Details["hosts"] = []) =>
+  Promise.all(given.map(async ({ name, photo }) => {
+    const old = now.find((host) => host.photoId && imageUrl(host.photoId) === photo)?.photoId;
+    return { name, photoId: old ?? (await pictureId(db, userId, photo, undefined)) };
+  }));
+
+function apply(t: Tx, event: Managed, change: Change, pictures: Saved): Promise<[text: string, detail?: string]> {
   switch (change.do) {
     case "ticket.save": return saveTicket(t, event, change);
     case "discount.save": return saveDiscount(t, event, change);
@@ -124,6 +144,7 @@ function apply(t: Tx, event: Managed, change: Change, pictures: { coverId?: stri
     case "guest.out": return letOut(t, event, change.id);
     case "event.save": return saveEvent(t, event, change, pictures);
     case "sales.set": return setSales(t, event, change);
+    case "muted.set": return setMuted(t, event, change.muted);
     default: throw new Problem("We don’t know that change.");
   }
 }
@@ -214,11 +235,12 @@ async function letOut(t: Tx, event: Managed, ticketId: string): Promise<[string,
   return ["Check-in undone", holder!.holder_name];
 }
 
-async function saveEvent(t: Tx, event: Managed, c: Of<"event.save">, pictures: { coverId?: string; wideId?: string }): Promise<[string]> {
+async function saveEvent(t: Tx, event: Managed, c: Of<"event.save">, pictures: Saved): Promise<[string]> {
   const details = { ...event.details };
   if (c.description) details.description = c.description;
   if (c.categories) details.categories = c.categories;
   if (c.pictures) Object.assign(details, { coverId: pictures.coverId, wideId: pictures.wideId });
+  if (pictures.hosts) details.hosts = pictures.hosts;
   if (c.host) details.host = c.host;
   if (c.registration) details.registration = { ...c.registration, questions: tidyQuestions(c.registration.questions) };
 
@@ -246,6 +268,12 @@ async function saveEvent(t: Tx, event: Managed, c: Of<"event.save">, pictures: {
     await t.query("update ticket_types set sales_end = case when sales_end = $2 then $3 else least(sales_end, $4) end where event_id = $1", [event.id, event.starts_at, startsAt, endsAt]);
   }
   await t.query("update events set title = coalesce($2, title), visibility = coalesce($3, visibility), details = $4, starts_at = $5, ends_at = $6 where id = $1", [event.id, c.title ?? null, c.visibility ?? null, details, startsAt, endsAt]);
+  // Someone with a ticket needs to know when or where changed. It goes out a few minutes later.
+  if (moved || endsAt.getTime() !== event.ends_at.getTime() || details.venue !== event.details.venue || details.link !== event.details.link) {
+    await announceChange(t, event.id, { startsAt: event.starts_at.toISOString(), endsAt: event.ends_at.toISOString(), venue: event.details.venue, link: event.details.link ?? null });
+  }
+  // A new date gets its own reminder.
+  if (moved) await t.query("update events set reminded_at = null where id = $1 and starts_at > now() + interval '24 hours'", [event.id]);
   return ["Event details updated"];
 }
 
@@ -255,4 +283,9 @@ async function setSales(t: Tx, event: Managed, c: Of<"sales.set">): Promise<[str
   await t.query("update events set sales_paused = $2 where id = $1", [event.id, c.paused]);
   await t.query("update ticket_types set sales_start = $2, sales_end = $3 where event_id = $1", [event.id, c.startsAt, c.endsAt]);
   return [before!.sales_paused === c.paused ? "Sales dates updated" : c.paused ? "Ticket sales paused" : "Ticket sales resumed"];
+}
+
+async function setMuted(t: Tx, event: Managed, muted: string[]): Promise<[string]> {
+  await t.query("update events set muted = $2 where id = $1", [event.id, JSON.stringify([...new Set(muted)])]);
+  return ["Notifications updated"];
 }

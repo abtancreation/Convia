@@ -10,13 +10,12 @@ import { categoryTabs, cities } from "@/components/categories";
 import { QuestionFields } from "@/components/create/fields";
 import { ImagePicker } from "@/components/ui/ImagePicker";
 import { Select, Text, TextArea, Toggle, When } from "@/components/ui/light-form";
-import { useAppDispatch } from "@/hooks/store";
 import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
 import { formatCardDate, formatCardTime, formatDay, fromParts, toParts } from "@/lib/dates";
 import { cityOf } from "@/lib/eventDraft";
-import { live } from "@/lib/live";
 import { formatNaira } from "@/lib/money";
+import { optional } from "@/lib/notices";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { ConviaEvent, EventFormat, Registration } from "@/types";
 import { Breakdown } from "./Breakdown";
@@ -152,7 +151,7 @@ function Details() {
 }
 
 function Place() {
-  const { work, now } = useWork();
+  const { work, now, summary } = useWork();
   const { event } = work;
   const save = useSaveEvent();
   const start = toParts(event.startsAt);
@@ -203,6 +202,7 @@ function Place() {
             <p className="mt-2 text-sm font-light">Only people with a ticket get this link.</p>
           </div>
         )}
+        {summary.sold > 0 && !work.muted.includes("Event updates") && <p className="text-sm leading-tight font-light">If you change the date, venue or link, we email everyone with a ticket about 10 minutes after you save.</p>}
       </div>
     </Form>
   );
@@ -264,40 +264,31 @@ function Questions() {
 }
 
 const notices = [
-  { title: "Attendee Notifications", detail: "Messages sent to people attending.", items: ["Registration confirmation", "Ticket delivery", "Event reminder", "Event updates", "Cancellation notification"] },
-  { title: "Organizer Notifications", detail: "Alerts sent to you and your team.", items: ["New registration", "Ticket sold", "Refund requested", "Event published", "Payout update"] },
+  { title: "Attendee Notifications", detail: "Emails to people with a ticket.", items: [["Ticket delivery", "Right after they pay"], ["Event reminder", "The day before your event"], ["Event updates", "When the date, venue or online link changes"], ["Cancellation notification", "If you cancel the event"]] },
+  { title: "Organizer Notifications", detail: "Emails to the owner of the event.", items: [["Ticket sold", "At most one an hour"], ["Payout update", "When you withdraw, and when it arrives"]] },
 ];
-/** Buyers can't do without these two. */
-const always = ["Ticket delivery", "Cancellation notification", ...(live ? ["Payout update"] : [])];
 
 function Notifications() {
   const { work, slug } = useWork();
-  const dispatch = useAppDispatch();
+  const { save } = useChange();
   const [muted, setMuted] = useState(work.muted);
-  const groups = notices.map((group) => (
-    <section key={group.title} className="rounded-2xl bg-panel p-4">
-      <h3 className="text-xl leading-none font-medium">{group.title}</h3>
-      <p className="mt-1.5 text-sm font-light">{group.detail}</p>
-      <ul className="mt-4 flex flex-col gap-2">
-        {group.items.map((item) => (
-          <li key={item} className="flex min-h-12 items-center justify-between gap-4 rounded-lg bg-white px-4">
-            <span className="font-medium">{item}</span>
-            {always.includes(item) ? <span className="text-sm font-light text-[#5c5c5c]">Always on</span> : live ? <span className="text-sm font-light text-[#5c5c5c]">Coming soon</span> : <Toggle label={<span className="sr-only">{item}</span>} checked={!muted.includes(item)} onChange={(on) => setMuted(on ? muted.filter((other) => other !== item) : [...muted, item])} />}
-          </li>
-        ))}
-      </ul>
-    </section>
-  ));
-  // Nothing to choose yet: the messages that are sent are the ones nobody should miss.
-  if (live) return <div className="grid gap-6 lg:grid-cols-2 lg:gap-x-20">{groups}</div>;
   return (
-    <Form
-      onSave={async () => {
-        dispatch(workspaceActions.mutedSet({ slug, muted }));
-        return null;
-      }}
-    >
-      {groups}
+    <Form onSave={() => save({ do: "muted.set", muted }, workspaceActions.mutedSet({ slug, muted }))}>
+      {notices.map((group) => (
+        <section key={group.title} className="rounded-2xl bg-panel p-4">
+          <h3 className="text-xl leading-none font-medium">{group.title}</h3>
+          <p className="mt-1.5 text-sm font-light">{group.detail}</p>
+          <ul className="mt-4 flex flex-col gap-2">
+            {group.items.map(([item, detail]) => (
+              <li key={item} className="flex min-h-16 items-center justify-between gap-4 rounded-lg bg-white px-4 py-3">
+                <span className="leading-tight font-medium">{item}<span className="mt-1 block text-sm leading-tight font-light">{detail}</span></span>
+                {/* Nobody should miss the other ones. */}
+                {(optional as readonly string[]).includes(item) ? <Toggle label={<span className="sr-only">{item}</span>} checked={!muted.includes(item)} onChange={(on) => setMuted(on ? muted.filter((other) => other !== item) : [...muted, item])} /> : <span className="shrink-0 text-sm font-light text-[#5c5c5c]">Always on</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </Form>
   );
 }

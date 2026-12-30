@@ -33,6 +33,8 @@ export type ConviaEvent = {
   /** Wide artwork (3:1) behind "Order Summary". */
   wideBanner?: string;
   organizer: { name: string; avatar: string };
+  /** Others hosting the event with the organizer. */
+  hosts?: { name: string; photo?: string }[];
   registered?: number;
   schedule?: { time: string; label: string }[];
   endsAt?: string;
@@ -229,6 +231,8 @@ export type WorkspaceEvent = {
   role?: Role;
   team?: string;
   schedule?: PayoutSchedule;
+  /** People invited by email, and how many of them got a ticket. */
+  invites?: { sent: number; joined: number };
   /** What can be withdrawn now, what has to wait for the event to end, and what other events still owe. In naira. */
   money?: { available: number; later: number; debt: number };
   /** When the backend read this, so the next look only asks for what changed. */
@@ -238,6 +242,6 @@ export type WorkspaceEvent = {
 /** An event without its guest list, which can be long. */
 export type EventWork = Omit<WorkspaceEvent, "guests">;
 /** What the backend answers after a change: the event as it is now, and the guests that changed. */
-export type EventChanges = { work: EventWork; guests: Guest[]; /** Tickets whose check-in was undone. */ out: string[]; /** A new staff link, when one was asked for. */ link?: string };
+export type EventChanges = { work: EventWork; guests: Guest[]; /** Tickets whose check-in was undone. */ out: string[]; /** A new staff link, when one was asked for. */ link?: string; /** How many people were just invited. */ invited?: number };
 
 export type Workspace = { events: WorkspaceEvent[]; accounts: BankAccount[]; schedule: PayoutSchedule };

@@ -6,6 +6,7 @@ import { many, one, tx, type Db, type Tx } from "./db";
 import { getEvent } from "./events";
 import { addJob } from "./jobs";
 import type { Mailer } from "./mail";
+import { announceSale } from "./messages";
 import type { Payment, Paystack } from "./paystack";
 import { Problem } from "./problem";
 import { queueRefund } from "./refunds";
@@ -184,6 +185,7 @@ async function fulfil(t: Tx, order: OrderRow, provider: string | null) {
   }
   if (net > 0) await t.query("insert into ledger (event_id, kind, amount, source_id) values ($1, 'sale', $2, $3)", [order.event_id, net * 100, order.id]);
   await addJob(t, "email.tickets", order.id, { order: order.id });
+  await announceSale(t, order.event_id);
 }
 
 async function insertTicket(t: Tx, values: unknown[]) {
@@ -234,9 +236,9 @@ const shown: Record<string, Order["status"]> = { pending: "pending", review: "pe
 
 /** An order the way the ticket page shows it, in naira, with its event. */
 export async function showOrder(db: Db, reference: string, ticketSecret: string) {
-  const row = await one<{ slug: string; tier: string; quantity: number; attendees: { name: string; email: string }[]; subtotal: number; discount: number; fees: number; total: number; status: string; checkout_url: string | null; waiting: boolean; created_at: Date; paid_at: Date | null }>(
+  const row = await one<{ slug: string; link: string | null; tier: string; quantity: number; attendees: { name: string; email: string }[]; subtotal: number; discount: number; fees: number; total: number; status: string; checkout_url: string | null; waiting: boolean; created_at: Date; paid_at: Date | null }>(
     db,
-    `select e.slug, t.name as tier, o.quantity, o.attendees, o.subtotal, o.discount, o.fees, o.total, o.status, o.checkout_url, o.expires_at > now() as waiting, o.created_at, o.paid_at
+    `select e.slug, e.details->>'link' as link, t.name as tier, o.quantity, o.attendees, o.subtotal, o.discount, o.fees, o.total, o.status, o.checkout_url, o.expires_at > now() as waiting, o.created_at, o.paid_at
      from orders o join events e on e.id = o.event_id join ticket_types t on t.id = o.ticket_type_id where o.reference = $1`, [reference]);
   if (!row) throw new Problem("We can’t find that order.", 404);
   const tickets = await many<{ id: string; holder_name: string; holder_email: string }>(
@@ -251,7 +253,9 @@ export async function showOrder(db: Db, reference: string, ticketSecret: string)
     ...(row.status === "paid" && { tickets: tickets.map(({ id }) => ({ id, qr: qrText(id, ticketSecret) })) }),
     ...(row.status === "pending" && row.waiting && row.checkout_url && { payAt: row.checkout_url }),
   };
-  return { order, event: (await getEvent(db, row.slug))! };
+  const event = (await getEvent(db, row.slug))!;
+  // The link to an online event is only for people who have a ticket.
+  return { order, event: row.status === "paid" && row.link ? { ...event, link: row.link } : event };
 }
 
 /** What a code takes off, so checkout can show it. Taking the discount itself happens in createOrder. */
@@ -269,18 +273,18 @@ export async function checkDiscount(db: Db, input: unknown): Promise<{ code: str
   return { code: row.code, percentOff: row.percent_off };
 }
 
-type Mailed = { reference: string; title: string; starts_at: Date; tier: string; quantity: number; buyer_name: string; buyer_email: string };
+type Mailed = { reference: string; title: string; starts_at: Date; link: string | null; tier: string; quantity: number; buyer_name: string; buyer_email: string };
 const day = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** Sends the buyer the link to their tickets. */
 export async function emailTickets(db: Db, mail: Mailer, orderId: string, site: string): Promise<void> {
   const order = await one<Mailed>(
-    db, "select o.reference, o.quantity, o.buyer_name, o.buyer_email, e.title, e.starts_at, t.name as tier from orders o join events e on e.id = o.event_id join ticket_types t on t.id = o.ticket_type_id where o.id = $1 and o.status = 'paid'", [orderId]);
+    db, "select o.reference, o.quantity, o.buyer_name, o.buyer_email, e.title, e.starts_at, e.details->>'link' as link, t.name as tier from orders o join events e on e.id = o.event_id join ticket_types t on t.id = o.ticket_type_id where o.id = $1 and o.status = 'paid'", [orderId]);
   if (!order) return;
   const what = order.quantity === 1 ? `your ${order.tier} ticket` : `your ${order.quantity} ${order.tier} tickets`;
   await mail({
     to: order.buyer_email, subject: `Your ticket for ${order.title}`,
-    lines: [`Hi ${order.buyer_name}, ${what} for ${order.title} ${order.quantity === 1 ? "is" : "are"} ready.`, `${day.format(order.starts_at)}, Lagos time.`, "Open the link and show the QR code at the entrance. Keep this email private: anyone with the link can use your ticket."],
+    lines: [`Hi ${order.buyer_name}, ${what} for ${order.title} ${order.quantity === 1 ? "is" : "are"} ready.`, `${day.format(order.starts_at)}, Lagos time.`, ...(order.link ? [`Join online here: ${order.link}`] : []), "Open the link and show the QR code at the entrance. Keep this email private: anyone with the link can use your ticket."],
     button: { label: order.quantity === 1 ? "View my ticket" : "View my tickets", url: `${site}/tickets/${order.reference}` },
   }, `tickets-${order.reference}`);
 }

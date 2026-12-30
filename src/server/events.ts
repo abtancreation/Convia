@@ -29,6 +29,8 @@ export type Details = Pick<ConviaEvent, "subtitle" | "description" | "venue" | "
   wideId?: string;
   /** Who is hosting, when it isn't the account's own name. */
   host?: string;
+  /** Who else is hosting, shown on the event page. */
+  hosts?: { name: string; photoId?: string }[];
   registration?: Registration;
 };
 
@@ -79,7 +81,7 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
 }
 
 type EventRow = {
-  id: string; organization_id: string; payout_schedule: PayoutSchedule; slug: string; title: string; details: Details; starts_at: Date; ends_at: Date; status: string; visibility: "public" | "private"; sales_paused: boolean;
+  id: string; organization_id: string; payout_schedule: PayoutSchedule; slug: string; title: string; details: Details; starts_at: Date; ends_at: Date; status: string; visibility: "public" | "private"; sales_paused: boolean; muted: string[];
   cancelled_at: Date | null; cancel_reason: string | null; organizer: string; photo_id: string | null; registered: number;
   types: { id: string; name: string; description: string; price: number; total: number; held: number; sold: number; sales_start: string; sales_end: string; active: boolean; per_person: number | null }[];
 };
@@ -95,7 +97,7 @@ const lagos = (date: Date) => `${new Date(date.getTime() + 3_600_000).toISOStrin
 
 function toEvent(row: EventRow, now = Date.now()): ConviaEvent {
   // The link to an online event is only for the organizer and, later, for ticket holders.
-  const { subtitle, description, venue, city, categories, endLabel, format, theme, coverId, wideId, host, registration } = row.details;
+  const { subtitle, description, venue, city, categories, endLabel, format, theme, coverId, wideId, host, hosts, registration } = row.details;
   const image = coverId && imageUrl(coverId);
   const closed = row.status === "cancelled" || row.sales_paused;
   const open = closed ? [] : row.types.filter((type) => type.active && Date.parse(type.sales_start) <= now);
@@ -106,6 +108,7 @@ function toEvent(row: EventRow, now = Date.now()): ConviaEvent {
     tiers: open.map((type) => ({ id: type.id, name: type.name, price: type.price / 100, remaining: Date.parse(type.sales_end) < now ? 0 : Math.max(0, type.total - type.held - type.sold) })),
     poster: image, cover: image, wideBanner: wideId && imageUrl(wideId),
     organizer: { name: host ?? row.organizer, avatar: row.photo_id ? imageUrl(row.photo_id) : "/events/avatar-b.webp" },
+    hosts: hosts?.length ? hosts.map(({ name, photoId }) => ({ name, photo: photoId && imageUrl(photoId) })) : undefined,
     registered: row.registered || undefined,
     cancelled: row.status === "cancelled" || undefined,
   };
@@ -134,7 +137,7 @@ const toGuest = (g: GuestRow): Guest => ({
 /** Everything about these events except their guests. */
 async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
   const ids = rows.map((row) => row.id);
-  const [discounts, entries, payouts, activity, money, clock] = await Promise.all([
+  const [discounts, entries, payouts, activity, money, invites, clock] = await Promise.all([
     many<{ event_id: string; id: string; code: string; ticket_type_id: string; percent_off: number; quantity: number; used: number; starts_at: Date; ends_at: Date }>(db, "select * from discounts where event_id = any($1) order by code", [ids]),
     many<{ event_id: string; id: string; name: string; description: string; hours: number | null; status: "active" | "paused" | "closed"; opened_at: Date; types: string[]; staff: number }>(
       db,
@@ -146,6 +149,10 @@ async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
     many<{ event_id: string; id: number; text: string; detail: string; at: Date }>(
       db, "select a.* from unnest($1::uuid[]) as e (id) cross join lateral (select * from activity where event_id = e.id order by id desc limit 10) a order by a.id desc", [ids]),
     allowances(db, ids),
+    many<{ event_id: string; sent: number; joined: number }>(
+      db,
+      `select i.event_id, count(*)::int as sent, count(*) filter (where exists (select 1 from tickets t where t.event_id = i.event_id and t.holder_email = i.email))::int as joined
+       from guest_invites i where i.event_id = any($1) group by i.event_id`, [ids]),
     one<{ now: Date }>(db, "select now() as now"),
   ]);
   const of = <T extends { event_id: string }>(list: T[], id: string) => list.filter((item) => item.event_id === id);
@@ -163,7 +170,8 @@ async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
     // Rounded down, so nobody is offered money that isn't there.
     money: of(money, row.id).map((m) => ({ available: Math.floor(m.available / 100), later: Math.floor(m.later / 100), debt: Math.ceil(m.debt / 100) }))[0],
     team: row.organization_id, schedule: row.payout_schedule,
-    views: {}, muted: [], salesPaused: row.sales_paused, at: clock!.now.toISOString(),
+    invites: of(invites, row.id).map(({ sent, joined }) => ({ sent, joined }))[0] ?? { sent: 0, joined: 0 },
+    views: {}, muted: row.muted, salesPaused: row.sales_paused, at: clock!.now.toISOString(),
     // Always present, so a change also clears what it should.
     cancelled: row.cancelled_at ? { reason: row.cancel_reason ?? "", at: row.cancelled_at.toISOString() } : undefined,
   }));

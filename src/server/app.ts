@@ -4,8 +4,9 @@ import { ZodError } from "zod";
 import { connect, type Db } from "./db";
 import { SESSION_DAYS, whoIs, type Account } from "./accounts";
 import type { Handlers } from "./jobs";
-import { resend, type Mailer } from "./mail";
-import { emailCancelled, emailPayout } from "./notices";
+import { resend, resendMany, type BulkMailer, type Mailer } from "./mail";
+import { emailSales, mailHolders, mailInvites, writeChange } from "./messages";
+import { emailCancelled, emailPayout, emailPayoutDone } from "./notices";
 import { emailTickets } from "./orders";
 import { sendPayout } from "./payouts";
 import { paystack, type Paystack } from "./paystack";
@@ -13,7 +14,7 @@ import { Problem } from "./problem";
 import { sendRefund } from "./refunds";
 import { isDue, runUpkeep } from "./upkeep";
 
-type Backend = { db: Db; pay: Paystack; mail: Mailer | null; ticketSecret: string; site: string };
+type Backend = { db: Db; pay: Paystack; mail: Mailer | null; bulk: BulkMailer | null; ticketSecret: string; site: string };
 const shared = globalThis as { conviaDb?: Db };
 
 /** Until the keys are added on Vercel, every endpoint says so and the website keeps its sample data. */
@@ -25,6 +26,7 @@ export function backend(): Backend {
     db: shared.conviaDb,
     pay: paystack(PAYSTACK_SECRET_KEY, process.env.PAYSTACK_URL),
     mail: RESEND_API_KEY && MAIL_FROM ? resend(RESEND_API_KEY, MAIL_FROM, process.env.RESEND_URL) : null,
+    bulk: RESEND_API_KEY && MAIL_FROM ? resendMany(RESEND_API_KEY, MAIL_FROM, process.env.RESEND_URL) : null,
     ticketSecret: TICKET_SECRET,
     site: NEXT_PUBLIC_SITE_URL ?? (VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
   };
@@ -37,11 +39,18 @@ export function mailer({ mail }: Backend): Mailer {
 }
 
 /** Work this server can do. Ticket emails wait in line until a sender is connected. */
-export const handlers = ({ db, pay, mail, site }: Backend): Handlers => ({
+export const handlers = ({ db, pay, mail, bulk, site }: Backend): Handlers => ({
   ...(mail && {
     "email.tickets": ({ order }) => emailTickets(db, mail, order, site),
     "email.cancelled": ({ order }) => emailCancelled(db, mail, order, site),
     "email.payout": ({ payout }) => emailPayout(db, mail, payout, site),
+    "email.payout-done": ({ payout }) => emailPayoutDone(db, mail, payout, site),
+    "email.sales": ({ event }) => emailSales(db, mail, event, site),
+  }),
+  ...(bulk && {
+    "mail.change": (payload) => writeChange(db, payload),
+    "mail.holders": (payload) => mailHolders(db, bulk, payload, site),
+    "mail.invites": (payload) => mailInvites(db, bulk, payload, site),
   }),
   "refund.send": ({ refund }) => sendRefund(db, pay, refund),
   "payout.send": ({ payout }) => sendPayout(db, pay, payout),

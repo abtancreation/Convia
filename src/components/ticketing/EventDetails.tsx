@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { formatCardDate, formatCardTime } from "@/lib/dates";
 import type { ConviaEvent } from "@/types";
+import { HostPicture } from "@/components/ui/HostPicture";
 import { EventCover } from "./EventCover";
 import { GetTickets } from "./GetTickets";
 import { TopRow } from "./TopRow";
@@ -93,6 +94,7 @@ export function EventDetails({ event, back, preview = false }: Props) {
                 </Section>
               )}
               <Section title="Location">
+                {event.city === "Online" ? <p className="text-base leading-snug font-light md:text-xl">This event is online. You get the link with your ticket.</p> : (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue)}`}
                   target="_blank"
@@ -106,7 +108,15 @@ export function EventDetails({ event, back, preview = false }: Props) {
                     Open in Google Maps <ExportSquare size="1rem" />
                   </span>
                 </a>
+                )}
               </Section>
+              {event.hosts?.length ? (
+                <Section title="Hosted By">
+                  <ul className="grid gap-4 sm:grid-cols-2">
+                    {event.hosts.map((host, i) => <li key={i} className="flex min-w-0 items-center gap-3 font-bold"><HostPicture {...host} /><span className="truncate">{host.name}</span></li>)}
+                  </ul>
+                </Section>
+              ) : null}
               <Section title="Contact Organizers">
                 <div className="flex items-center justify-between">
                   <p className="flex items-center gap-2 font-bold">

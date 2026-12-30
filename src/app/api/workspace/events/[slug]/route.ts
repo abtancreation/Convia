@@ -22,9 +22,9 @@ export const POST = (request: Request, { params }: Context) =>
   reply(async () => {
     fromOurSite(request);
     const app = backend();
-    const { eventId, role, link } = await changeEvent(app.db, await member(app.db), (await params).slug, await request.json());
+    const { eventId, role, link, invited } = await changeEvent(app.db, await member(app.db), (await params).slug, await request.json());
     revalidateTag("events", { expire: 0 });
     // Refunds and emails start now instead of at the next round.
     after(() => runJobs(app.db, handlers(app)));
-    return { ...(await eventChanges(app.db, eventId, since(request), role)), link };
+    return { ...(await eventChanges(app.db, eventId, since(request), role)), link, invited };
   });

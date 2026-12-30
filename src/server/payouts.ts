@@ -110,6 +110,7 @@ export async function payoutUpdated(db: Db, reference: string, result: "paid" | 
     const payout = await one<{ id: string; event_id: string; amount: number; status: string }>(t, "select id, event_id, amount, status from payouts where reference = $1 for update", [reference]);
     if (!payout || payout.status === "failed" || payout.status === "cancelled" || payout.status === result) return;
     await t.query("update payouts set status = $2, reason = $3, settled_at = now() where id = $1", [payout.id, result, reason ?? null]);
+    await addJob(t, "email.payout-done", `${payout.id}:${result}`, { payout: payout.id });
     if (result === "failed") await putBack(t, payout);
   });
 }

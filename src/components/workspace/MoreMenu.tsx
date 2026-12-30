@@ -1,8 +1,9 @@
 "use client";
 
-import { Add, ArrowRight2, Money, Profile2User, Setting2, StatusUp } from "iconsax-reactjs";
+import { Add, ArrowRight2, Money, Profile2User, Setting2, Sms, StatusUp, UserAdd } from "iconsax-reactjs";
 import { toast } from "sonner";
 import Link from "next/link";
+import { useState } from "react";
 import { useAppDispatch } from "@/hooks/store";
 import { useWork } from "@/hooks/useWork";
 import { sectionsFor } from "@/lib/access";
@@ -12,12 +13,22 @@ import { live } from "@/lib/live";
 import { logOut } from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
+import { HostsModal } from "./HostsModal";
+import { InviteModal } from "./InviteModal";
 import { wide, wideBrand } from "./ui";
 
 /** The phone's fourth tab: everything that doesn't fit in the tab bar. */
 export function MoreMenu() {
-  const { work, now, summary, base, role, boss } = useWork();
+  const { work, now, summary, base, role, boss, edits } = useWork();
   const dispatch = useAppDispatch();
+  const [open, setOpen] = useState<"invite" | "hosts" | null>(null);
+  const ended = new Date(work.event.endsAt ?? work.event.startsAt).getTime() < now;
+  const { sent, joined } = work.invites ?? { sent: 0, joined: 0 };
+  const hosts = work.event.hosts?.length ?? 0;
+  const actions = edits && !work.cancelled ? [
+    ...(ended ? [] : [{ id: "invite" as const, label: "Invite guests", detail: sent ? `${sent.toLocaleString("en-NG")} invited · ${joined.toLocaleString("en-NG")} with a ticket` : "By email", Icon: Sms }]),
+    { id: "hosts" as const, label: "Hosts", detail: hosts ? `${hosts} on your event page` : "Shown on your event page", Icon: UserAdd },
+  ] : [];
   const links = [
     { href: `${base}/attendees`, label: "Attendees", detail: `${summary.sold.toLocaleString("en-NG")} people · ${summary.checkedIn.toLocaleString("en-NG")} checked in`, Icon: Profile2User },
     { href: `${base}/analytics`, label: "Analytics", detail: "Sales, audience and sources", Icon: StatusUp },
@@ -54,10 +65,21 @@ export function MoreMenu() {
             </Link>
           </li>
         ))}
+        {actions.map(({ id, label, detail, Icon }) => (
+          <li key={id}>
+            <button type="button" onClick={() => setOpen(id)} className="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-left hover:bg-panel">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-panel"><Icon size="1.25rem" /></span>
+              <span className="min-w-0 flex-1 leading-tight font-medium">{label}<span className="block truncate text-sm leading-snug font-normal text-[#5c5c5c]">{detail}</span></span>
+              <ArrowRight2 size="1.25rem" className="text-[#8c8c8c]" />
+            </button>
+          </li>
+        ))}
       </ul>
       {boss && <Link href={work.team ? `/workspace/team?of=${work.team}` : "/workspace/team"} className={`${wide} mt-4 bg-white`}>Team</Link>}
       <Link href="/create" className={`${wideBrand} mt-8 h-14`}><Add size="1.25rem" /> Create Event</Link>
       <button type="button" onClick={leave} className={`${wide} mt-4 bg-white text-danger`}>Log Out</button>
+      {open === "invite" && <InviteModal onClose={() => setOpen(null)} />}
+      {open === "hosts" && <HostsModal onClose={() => setOpen(null)} />}
     </div>
   );
 }
