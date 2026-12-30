@@ -49,10 +49,12 @@ describe("Paystack messages", () => {
     expect(from({}, { webhookSecret: "whsec_a" })).toBe(false);
     expect(from({}, {})).toBe(false);
   });
-  it("falls back to the older signature only when no signing secret is set", () => {
+  it("also accepts the older signature, but only with the right key", () => {
     const old = { "x-paystack-signature": createHmac("sha512", "sk_test").update(raw).digest("hex") };
     expect(from(old, { secretKey: "sk_test" })).toBe(true);
-    expect(from(old, { secretKey: "sk_test", webhookSecret: "whsec_a" })).toBe(false);
+    expect(from(old, { secretKey: "sk_test", webhookSecret: "not set up yet" })).toBe(true);
+    expect(from(old, { secretKey: "sk_other", webhookSecret: "whsec_a" })).toBe(false);
+    expect(from(old, { webhookSecret: "whsec_a" })).toBe(false);
   });
 });
 

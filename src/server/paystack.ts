@@ -53,23 +53,28 @@ const cut = (text: string, at: string): [string, string] => {
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const hmac = (key: string, ...parts: (string | Buffer)[]) => parts.reduce((mac, part) => mac.update(part), createHmac("sha512", key)).digest("hex");
 
+/** The signed-with-time header, sent once a signing secret exists on the Paystack dashboard. */
+function hasNewSignature(raw: Buffer, header: string, secret: string, now: number): boolean {
+  let time = "";
+  const signatures: string[] = [];
+  for (const part of header.split(",")) {
+    const [name, value] = cut(part.trim(), "=");
+    if (name === "t") time = value;
+    // "v1=whk_...:<signature>", and two of them while a secret is being replaced.
+    if (name === "v1") signatures.push(cut(value, ":")[1]);
+  }
+  if (!/^\d+$/.test(time) || Math.abs(now / 1000 - Number(time)) > 300) return false;
+  const real = hmac(secret, `${time}.`, raw);
+  return signatures.some((given) => same(given, real));
+}
+
 /**
- * Checks that a message really came from Paystack. Uses the signed-with-time header they introduced
- * in 2026, and falls back to the older one only when no signing secret has been set.
+ * Checks that a message really came from Paystack. Either signature proves it, because each needs a
+ * key only Paystack and we have. A repeated message changes nothing: it is saved once, and payments
+ * are always checked with Paystack before anything happens.
  */
 export function isFromPaystack(raw: Buffer, headers: Headers, keys: { webhookSecret?: string; secretKey?: string }, now = Date.now()): boolean {
-  if (keys.webhookSecret) {
-    let time = "";
-    const signatures: string[] = [];
-    for (const part of (headers.get("paystack-signature") ?? "").split(",")) {
-      const [name, value] = cut(part.trim(), "=");
-      if (name === "t") time = value;
-      // "v1=whk_...:<signature>", and two of them while a secret is being replaced.
-      if (name === "v1") signatures.push(cut(value, ":")[1]);
-    }
-    if (!/^\d+$/.test(time) || Math.abs(now / 1000 - Number(time)) > 300) return false;
-    const real = hmac(keys.webhookSecret, `${time}.`, raw);
-    return signatures.some((given) => same(given, real));
-  }
+  const newer = headers.get("paystack-signature");
+  if (newer && keys.webhookSecret && hasNewSignature(raw, newer, keys.webhookSecret, now)) return true;
   return Boolean(keys.secretKey) && same(headers.get("x-paystack-signature") ?? "", hmac(keys.secretKey!, raw));
 }

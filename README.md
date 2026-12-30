@@ -80,7 +80,7 @@ Full marketing pages, create-event flow, organizer dashboard, payouts, check-in 
 
 ## Backend
 
-The website runs on sample data until `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `TICKET_SECRET`, `RESEND_API_KEY` and `MAIL_FROM` are all set and the site is built again. `src/lib/live.ts` is the switch. Real accounts, publishing, public event pages, checkout, tickets and ticket emails then turn on together. Changes made inside the workspace are not saved yet.
+The website runs on sample data until `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, `TICKET_SECRET`, `RESEND_API_KEY` and `MAIL_FROM` are all set and the site is built again. `src/lib/live.ts` is the switch. Real accounts, publishing, public event pages, checkout, tickets and ticket emails then turn on together. Changes made inside the workspace are not saved yet.
 
 - `db/migrations` is the database. Each production build on Vercel runs new files first; elsewhere use `npm run db:migrate`. Never edit one that has already run.
 - `src/server` holds the rules, one file per subject: `accounts`, `events`, `images`, `mail`, `limits`, `orders`, `refunds`, `payouts`, `webhooks`, `jobs`, `door`. `src/app/api` only passes requests to them.
