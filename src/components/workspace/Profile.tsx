@@ -70,11 +70,17 @@ export function Profile() {
             <Text label="Phone number" type="tel" autoComplete="tel" required={false} value={form.phone} placeholder="+234 800 000 0000" onText={(phone) => change({ phone })} />
           </section>
           <section className="flex flex-col gap-6 rounded-2xl bg-white p-4 lg:p-0">
-            <div><h2 className="text-xl leading-none font-semibold">Password</h2><p className="mt-2 text-sm font-light text-[#5c5c5c]">Use at least 8 characters. Leave these empty to keep your password.</p></div>
-            <PreviewNote>Preview: accounts aren’t connected yet. Don’t type a real password.</PreviewNote>
-            <Text label="Current password" type="password" autoComplete="current-password" required={false} value={passwords.current} onText={(current) => setPasswords({ ...passwords, current })} />
-            <Text label="New password" type="password" autoComplete="new-password" required={false} value={passwords.next} placeholder="At least 8 characters" onText={(next) => setPasswords({ ...passwords, next })} />
-            <Text label="Confirm new password" type="password" autoComplete="new-password" required={false} value={passwords.again} placeholder="Type it again" onText={(again) => setPasswords({ ...passwords, again })} />
+            {user.passwordless ? (
+              <div><h2 className="text-xl leading-none font-semibold">Password</h2><p className="mt-2 text-sm leading-snug font-light text-[#5c5c5c]">You sign in with Google, so you don’t need a password. To add one, <Link href="/forgot-password" className="font-medium text-brand underline">ask for a password link</Link>.</p></div>
+            ) : (
+              <>
+                <div><h2 className="text-xl leading-none font-semibold">Password</h2><p className="mt-2 text-sm font-light text-[#5c5c5c]">Use at least 8 characters. Leave these empty to keep your password.</p></div>
+                <PreviewNote>Preview: accounts aren’t connected yet. Don’t type a real password.</PreviewNote>
+                <Text label="Current password" type="password" autoComplete="current-password" required={false} value={passwords.current} onText={(current) => setPasswords({ ...passwords, current })} />
+                <Text label="New password" type="password" autoComplete="new-password" required={false} value={passwords.next} placeholder="At least 8 characters" onText={(next) => setPasswords({ ...passwords, next })} />
+                <Text label="Confirm new password" type="password" autoComplete="new-password" required={false} value={passwords.again} placeholder="Type it again" onText={(again) => setPasswords({ ...passwords, again })} />
+              </>
+            )}
           </section>
         </div>
         {error && <p role="alert" className="mt-6 font-medium text-danger">{error}</p>}

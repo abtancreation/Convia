@@ -4,7 +4,10 @@ import type { NextConfig } from "next";
 const keys = ["DATABASE_URL", "PAYSTACK_SECRET_KEY", "TICKET_SECRET", "RESEND_API_KEY", "MAIL_FROM"];
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_BACKEND: keys.every((key) => process.env[key]) ? "on" : "" },
+  env: {
+    NEXT_PUBLIC_BACKEND: keys.every((key) => process.env[key]) ? "on" : "",
+    NEXT_PUBLIC_GOOGLE: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? "on" : "",
+  },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

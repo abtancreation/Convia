@@ -116,7 +116,7 @@ export type EventDraft = {
   visibility: "public" | "private";
 };
 
-export type User = { name: string; email: string; phone?: string; /** Data URL until uploads are connected. */ photo?: string };
+export type User = { name: string; email: string; phone?: string; /** Data URL until uploads are connected. */ photo?: string; /** Signs in with Google and has no password. */ passwordless?: true };
 
 export type TicketType = {
   id: string;

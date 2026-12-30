@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { ZodError } from "zod";
 import { connect, type Db } from "./db";
 import { SESSION_DAYS, whoIs, type Account } from "./accounts";
+import type { GoogleApp, Trip } from "./google";
 import type { Handlers } from "./jobs";
 import { resend, resendMany, type BulkMailer, type Mailer } from "./mail";
 import { emailSales, mailHolders, mailInvites, writeChange } from "./messages";
@@ -96,6 +97,7 @@ export function bearer(request: Request): string {
 
 const SESSION = "convia_session";
 const SIGNUP = "convia_signup";
+const GOOGLE = "convia_google";
 const cookieOptions = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.INSECURE_COOKIES, path: "/" } as const;
 
 /** The visitor's address, as Vercel reports it. */
@@ -120,6 +122,21 @@ export async function endSession(): Promise<string | undefined> {
 }
 export const keepSignupKey = async (key: string) => { (await cookies()).set(SIGNUP, key, { ...cookieOptions, maxAge: 1800 }); };
 export const signupKey = async () => (await cookies()).get(SIGNUP)?.value ?? "";
+
+/** The keys from Google Cloud, if they were added. */
+export function googleApp(): GoogleApp {
+  const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_URL } = process.env;
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) throw new Problem("Google sign-in isn’t connected yet.", 503);
+  return { id: GOOGLE_CLIENT_ID, secret: GOOGLE_CLIENT_SECRET, url: GOOGLE_URL };
+}
+export const keepTrip = async (trip: Trip) => { (await cookies()).set(GOOGLE, JSON.stringify(trip), { ...cookieOptions, path: "/api/account/google", maxAge: 600 }); };
+/** Reads the trip and forgets it, so an answer from Google works once. */
+export async function takeTrip(): Promise<Trip | null> {
+  const jar = await cookies();
+  const kept = jar.get(GOOGLE)?.value;
+  jar.set(GOOGLE, "", { ...cookieOptions, path: "/api/account/google", maxAge: 0 });
+  try { return kept ? (JSON.parse(kept) as Trip) : null; } catch { return null; }
+}
 
 export const visitor = async (db: Db): Promise<Account | null> => whoIs(db, (await cookies()).get(SESSION)?.value);
 export async function member(db: Db): Promise<Account> {

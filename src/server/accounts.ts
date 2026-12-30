@@ -1,7 +1,8 @@
 import { randomBytes, randomInt, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { z } from "zod";
 import { newToken, sha256 } from "./codes";
-import { one, tx, type Db, type Runner } from "./db";
+import { one, tx, type Db, type Runner, type Tx } from "./db";
+import type { GoogleUser } from "./google";
 import { imageUrl, saveImage } from "./images";
 import { limit } from "./limits";
 import type { Mailer } from "./mail";
@@ -15,7 +16,7 @@ const email = z.email("Check your email address.").max(200).toLowerCase();
 const name = z.string().trim().min(1).max(60);
 const password = z.string().min(8, "Use at least 8 characters.").max(200);
 
-export type Account = { id: string; name: string; email: string; phone?: string; photo?: string };
+export type Account = { id: string; name: string; email: string; phone?: string; photo?: string; /** Signs in with Google only. */ passwordless?: true };
 
 // About 60 ms and 32 MB for each guess, which makes a stolen list of passwords very slow to crack.
 const cost: ScryptOptions = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -66,14 +67,36 @@ export async function verifySignUp(db: Db, key: string, typed: string): Promise<
   if (row.tries > 6) throw new Problem("That’s too many tries. Sign up again to get a new code.", 429);
   if (!row.code_hash || !timingSafeEqual(row.code_hash, sha256(key + typed.trim()))) throw new Problem("That code isn’t right. Check the email and try again.");
   const id = await tx(db, async (t) => {
-    const user = await one<{ id: string }>(t, "insert into users (email, name, password_hash, email_verified_at) values ($1, $2, $3, now()) on conflict (email) do nothing returning id", [row.email, row.name, row.password_hash]);
-    if (!user) throw new Problem("You already have an account. Log in instead.", 409);
-    const org = await one<{ id: string }>(t, "insert into organizations (name) values ($1) returning id", [row.name]);
-    await t.query("insert into members (organization_id, user_id, role) values ($1, $2, 'owner')", [org!.id, user.id]);
-    await t.query("delete from signups where email = $1", [row.email]);
-    return user.id;
+    const made = await addUser(t, { ...row, hash: row.password_hash });
+    if (!made) throw new Problem("You already have an account. Log in instead.", 409);
+    return made;
   });
   return { user: (await getAccount(db, id))!, session: await openSession(db, id) };
+}
+
+/** Adds a person and the organizer they start with. Answers with nothing if the email is taken. */
+async function addUser(t: Tx, { email, name, hash, googleId }: { email: string; name: string; hash?: string; googleId?: string }): Promise<string | undefined> {
+  const user = await one<{ id: string }>(t, "insert into users (email, name, password_hash, google_id, email_verified_at) values ($1, $2, $3, $4, now()) on conflict do nothing returning id", [email, name, hash, googleId]);
+  if (!user) return undefined;
+  const org = await one<{ id: string }>(t, "insert into organizations (name) values ($1) returning id", [name]);
+  await t.query("insert into members (organization_id, user_id, role) values ($1, $2, 'owner')", [org!.id, user.id]);
+  await t.query("delete from signups where email = $1", [email]);
+  return user.id;
+}
+
+/** Logs in with Google, or creates the account the first time. */
+export async function logInWithGoogle(db: Db, given: GoogleUser): Promise<string> {
+  const id = await tx(db, async (t) => {
+    const known = await one<{ id: string }>(t, "select id from users where google_id = $1", [given.googleId]);
+    if (known) return known.id;
+    const made = await addUser(t, given);
+    if (made) return made;
+    // The address already has an account. Only join them when Google is sure who owns the address.
+    const joined = given.sure && (await one<{ id: string }>(t, "update users set google_id = $2 where email = $1 and google_id is null returning id", [given.email, given.googleId]));
+    if (!joined) throw new Problem("You already have an account with this email. Log in with your password.", 409);
+    return joined.id;
+  });
+  return openSession(db, id);
 }
 
 async function openSession(db: Runner, userId: string): Promise<string> {
@@ -99,17 +122,17 @@ export async function logIn(db: Db, input: unknown, ip: string): Promise<{ user:
 
 export const logOut = (db: Runner, session: string) => db.query("delete from sessions where token_hash = $1", [sha256(session)]);
 
-type Row = { id: string; name: string; email: string; phone: string | null; photo_id: string | null };
-const toAccount = (row: Row): Account => ({ id: row.id, name: row.name, email: row.email, ...(row.phone && { phone: row.phone }), ...(row.photo_id && { photo: imageUrl(row.photo_id) }) });
+type Row = { id: string; name: string; email: string; phone: string | null; photo_id: string | null; passwordless: boolean };
+const toAccount = (row: Row): Account => ({ id: row.id, name: row.name, email: row.email, ...(row.phone && { phone: row.phone }), ...(row.photo_id && { photo: imageUrl(row.photo_id) }), ...(row.passwordless && { passwordless: true }) });
 
 async function getAccount(db: Runner, id: string): Promise<Account | null> {
-  const row = await one<Row>(db, "select id, name, email, phone, photo_id from users where id = $1", [id]);
+  const row = await one<Row>(db, "select id, name, email, phone, photo_id, password_hash is null as passwordless from users where id = $1", [id]);
   return row ? toAccount(row) : null;
 }
 
 export async function whoIs(db: Runner, session: string | undefined): Promise<Account | null> {
   if (!session) return null;
-  const row = await one<Row>(db, "select u.id, u.name, u.email, u.phone, u.photo_id from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()", [sha256(session)]);
+  const row = await one<Row>(db, "select u.id, u.name, u.email, u.phone, u.photo_id, u.password_hash is null as passwordless from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()", [sha256(session)]);
   return row ? toAccount(row) : null;
 }
 
@@ -158,8 +181,9 @@ export async function saveProfile(db: Db, userId: string, input: unknown): Promi
   let hash: string | undefined;
   if (wanted.password) {
     await limit(db, `password:${userId}`, 10, 15);
-    const row = await one<{ password_hash: string }>(db, "select password_hash from users where id = $1", [userId]);
-    if (!(await rightPassword(wanted.password.current, row!.password_hash))) throw new Problem("Your current password isn’t right.", 403);
+    const row = await one<{ password_hash: string | null }>(db, "select password_hash from users where id = $1", [userId]);
+    if (!row?.password_hash) throw new Problem("You sign in with Google. To add a password, use Forgot Password on the log in page.", 409);
+    if (!(await rightPassword(wanted.password.current, row.password_hash))) throw new Problem("Your current password isn’t right.", 403);
     hash = await hashPassword(wanted.password.next);
   }
   const session = await tx(db, async (t) => {

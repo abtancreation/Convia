@@ -3,7 +3,7 @@
 import { goTo } from "@/components/brand/PageCurtain";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ActionForm } from "@/components/ActionForm";
 import { PreviewNote } from "@/components/PreviewNote";
@@ -38,7 +38,13 @@ function useContinue(publish: boolean) {
   };
 }
 
-function Google() {
+const googleStyle = "flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#181818] text-base text-[#a0a0a0] transition hover:bg-[#242424]";
+
+/** Left out on the real site until its Google keys are added. */
+function Google({ publish }: { publish: boolean }) {
+  const ready = process.env.NEXT_PUBLIC_GOOGLE === "on";
+  if (live && !ready) return null;
+  const inside = <><Image src="/pages/google.webp" alt="" width={96} height={96} className="size-6" /> Sign In With Google</>;
   return (
     <>
       <div className="flex items-center gap-4 text-sm leading-none font-light">
@@ -46,22 +52,46 @@ function Google() {
         or continue with
         <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#545454]" />
       </div>
-      <button
-        type="button"
-        onClick={() => toast.info("Google sign-in isn’t connected yet.")}
-        className="flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#181818] text-base text-[#a0a0a0] transition hover:bg-[#242424]"
-      >
-        <Image src="/pages/google.webp" alt="" width={96} height={96} className="size-6" />
-        Sign In With Google
-      </button>
+      {live ? (
+        // An ordinary link, because it leaves the site.
+        <a href={`/api/account/google${query(publish)}`} className={googleStyle}>{inside}</a>
+      ) : (
+        <button type="button" onClick={() => toast.info("Google sign-in isn’t connected yet.")} className={googleStyle}>{inside}</button>
+      )}
     </>
   );
 }
 
-export function LoginForm({ publish }: { publish: boolean }) {
+const problems: Record<string, string> = {
+  google: "Google didn’t sign you in. Please try again.",
+  taken: "You already have an account with this email. Log in with your password.",
+};
+
+/** The page after coming back from Google: goes on with an invite, a waiting event, or the workspace. */
+export function AfterGoogle({ publish }: { publish: boolean }) {
+  const next = useContinue(publish);
+  const started = useRef(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    // Publishing must happen once, also when React runs this twice while developing.
+    if (started.current) return;
+    started.current = true;
+    auth.currentUser().then((user) => (user ? next(user) : goTo("/login?problem=google"))).catch((problem: Error) => setError(problem.message));
+  });
+  if (!error) return <p aria-live="polite" className="font-light">Please wait…</p>;
+  return (
+    <>
+      <p role="alert" className="font-light">You’re signed in, but something went wrong: {error}</p>
+      <Link href="/workspace" className={lightLink}>Open my workspace</Link>
+    </>
+  );
+}
+
+export function LoginForm({ publish, problem }: { publish: boolean; problem?: string }) {
   const next = useContinue(publish);
   return (
     <>
+      {problem && problems[problem] && <p role="alert" className="rounded-lg bg-yellow-tint px-4 py-3 text-sm leading-snug text-[#645116]">{problems[problem]}</p>}
       <PreviewNote>Preview: accounts aren’t connected yet, so any email and password work. Don’t use a real password.</PreviewNote>
       <ActionForm
         submitLabel="Log in"
@@ -77,7 +107,7 @@ export function LoginForm({ publish }: { publish: boolean }) {
           aside={<Link href="/forgot-password" className="text-sm text-white/60 hover:text-white">Forgot Password?</Link>}
         />
       </ActionForm>
-      <Google />
+      <Google publish={publish} />
     </>
   );
 }
@@ -100,7 +130,7 @@ export function SignupForm({ publish }: { publish: boolean }) {
         <Field label="Password" name="password" type="password" minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
         <Field label="Confirm Password" name="confirm" type="password" minLength={8} autoComplete="new-password" />
       </ActionForm>
-      <Google />
+      <Google publish={publish} />
     </>
   );
 }
