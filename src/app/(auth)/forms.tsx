@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { ActionForm } from "@/components/ActionForm";
 import { PreviewNote } from "@/components/PreviewNote";
 import { Field } from "@/components/ui/Field";
-import { useAppDispatch } from "@/hooks/store";
+import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { usePublish } from "@/hooks/usePublish";
 import { live } from "@/lib/live";
 import * as auth from "@/services/authService";
@@ -70,13 +70,16 @@ const problems: Record<string, string> = {
 /** The page after coming back from Google: goes on with an invite, a waiting event, or the workspace. */
 export function AfterGoogle({ publish }: { publish: boolean }) {
   const next = useContinue(publish);
+  // The browser has just loaded the site again, so the draft first has to be read back.
+  const { ready, user } = useAppSelector((state) => state.organizer);
   const started = useRef(false);
   const [error, setError] = useState("");
   useEffect(() => {
     // Publishing must happen once, also when React runs this twice while developing.
-    if (started.current) return;
+    if (!ready || started.current) return;
     started.current = true;
-    auth.currentUser().then((user) => (user ? next(user) : goTo("/login?problem=google"))).catch((problem: Error) => setError(problem.message));
+    if (user) next(user).catch((problem: Error) => setError(problem.message));
+    else goTo("/login?problem=google");
   });
   if (!error) return <p aria-live="polite" className="font-light">Please wait…</p>;
   return (
