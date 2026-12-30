@@ -85,6 +85,6 @@ The website runs on sample data until `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, `PA
 - `db/migrations` is the database. Each production build on Vercel runs new files first; elsewhere use `npm run db:migrate`. Never edit one that has already run.
 - `src/server` holds the rules, one file per subject: `accounts`, `events`, `images`, `mail`, `limits`, `orders`, `refunds`, `payouts`, `webhooks`, `jobs`, `door`. `src/app/api` only passes requests to them.
 - `src/lib/door.ts` is what a door phone decides by itself, with or without internet.
-- `GET /api/jobs` must be called every minute with `Authorization: Bearer $CRON_SECRET`.
+- Refunds, transfers, emails and expired holds are handled once a minute while people use the site (`src/server/upkeep.ts`). A timer can also call `GET /api/jobs` with `Authorization: Bearer $CRON_SECRET`; add one before big events.
 - `TEST_DATABASE_URL=postgres://... npm test` runs the database tests; without it they are skipped.
 - `npm run load:door -- http://localhost:3000` sends 20 events of 2,000 guests through the doors of a local test database.

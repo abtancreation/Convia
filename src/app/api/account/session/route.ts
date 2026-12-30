@@ -1,8 +1,13 @@
 import { logIn, logOut } from "@/server/accounts";
-import { backend, endSession, fromOurSite, ip, reply, startSession, visitor } from "@/server/app";
+import { backend, endSession, fromOurSite, ip, reply, startSession, upkeep, visitor } from "@/server/app";
 
-/** Who is logged in, or null. */
-export const GET = () => reply(async () => ({ user: await visitor(backend().db) }));
+/** Who is logged in, or null. Every page asks this once, so it also keeps the background work going. */
+export const GET = () =>
+  reply(async () => {
+    const app = backend();
+    upkeep(app);
+    return { user: await visitor(app.db) };
+  });
 
 export const POST = (request: Request) =>
   reply(async () => {

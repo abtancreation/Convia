@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { ZodError } from "zod";
 import { connect, type Db } from "./db";
 import { SESSION_DAYS, whoIs, type Account } from "./accounts";
@@ -9,6 +10,7 @@ import { sendPayout } from "./payouts";
 import { paystack, type Paystack } from "./paystack";
 import { Problem } from "./problem";
 import { sendRefund } from "./refunds";
+import { isDue, runUpkeep } from "./upkeep";
 
 type Backend = { db: Db; pay: Paystack; mail: Mailer | null; ticketSecret: string; site: string };
 const shared = globalThis as { conviaDb?: Db };
@@ -39,6 +41,21 @@ export const handlers = ({ db, pay, mail, site }: Backend): Handlers => ({
   "refund.send": ({ refund }) => sendRefund(db, pay, refund),
   "payout.send": ({ payout }) => sendPayout(db, pay, payout),
 });
+
+let lastUpkeep = 0;
+
+/** After an answer has gone out, does the every-minute work if nobody has done it in the last minute. */
+export function upkeep(app: Backend): void {
+  if (Date.now() - lastUpkeep < 60_000) return;
+  lastUpkeep = Date.now();
+  after(async () => {
+    try {
+      if (await isDue(app.db)) await runUpkeep(app.db, app.pay, handlers(app));
+    } catch (error) {
+      console.error("upkeep", error);
+    }
+  });
+}
 
 /** Runs an endpoint and turns anything that goes wrong into a clear answer. */
 export async function reply(work: () => Promise<unknown>): Promise<Response> {

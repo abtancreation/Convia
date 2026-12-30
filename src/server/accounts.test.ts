@@ -9,6 +9,7 @@ import type { Mail, Mailer } from "./mail";
 import { html } from "./mail";
 import { checkOrder, createOrder, emailMyTickets, showOrder } from "./orders";
 import type { Paystack } from "./paystack";
+import { isDue } from "./upkeep";
 
 const url = process.env.TEST_DATABASE_URL;
 const site = "https://convia.test";
@@ -164,5 +165,14 @@ describe.skipIf(!url)("accounts and events with a database", () => {
     const post = inbox();
     await emailMyTickets(db, post.mail, { email: buyer.email.toUpperCase() }, site);
     expect(post.last().lines.join()).toContain(order.reference);
+  });
+
+  it("lets one server a minute do the background work", async () => {
+    await db.query("delete from attempts where key = 'upkeep'");
+    const due = await Promise.all(Array.from({ length: 10 }, () => isDue(db)));
+    expect(due.filter(Boolean)).toHaveLength(1);
+    expect(await isDue(db)).toBe(false);
+    await db.query("update attempts set resets_at = now() - interval '1 second' where key = 'upkeep'");
+    expect(await isDue(db)).toBe(true);
   });
 });
