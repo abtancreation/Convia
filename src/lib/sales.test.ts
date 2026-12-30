@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSaleState, maxQuantity, orderTotal } from "./sales";
+import { getSaleState, maxQuantity, orderLines, startingPrice } from "./sales";
 import { formatNaira } from "./money";
 import type { ConviaEvent } from "../types";
 
@@ -12,6 +12,7 @@ const event: ConviaEvent = {
   venue: "Lagos",
   city: "Lagos",
   categories: ["Music"],
+  organizer: { name: "Y", avatar: "" },
   startsAt: "2027-08-22T18:00:00+01:00",
   salesEndAt: "2027-08-21T23:59:00+01:00",
   tiers: [{ id: "r", name: "Regular", price: 50000, remaining: 3 }],
@@ -30,8 +31,21 @@ describe("sales rules", () => {
     expect(maxQuantity(event.tiers[0])).toBe(3);
     expect(maxQuantity({ ...event.tiers[0], price: 0 })).toBe(1);
   });
-  it("totals and formats naira", () => {
-    expect(formatNaira(orderTotal(event.tiers[0], 2))).toBe("₦100,000");
+  it("adds fees to the ticket price, as in the design", () => {
+    expect(orderLines(event.tiers[0], 2)).toEqual({ subtotal: 100000, discount: 0, fees: 6800, total: 106800 });
+  });
+  it("takes a coupon off before fees", () => {
+    expect(orderLines(event.tiers[0], 1, { code: "A", percentOff: 10 })).toEqual({ subtotal: 50000, discount: 5000, fees: 3060, total: 48060 });
+  });
+  it("charges nothing for free tickets", () => {
+    expect(orderLines({ ...event.tiers[0], price: 0 }, 1).total).toBe(0);
+  });
+  it("starts from the cheapest ticket still on sale", () => {
+    const vip = { id: "v", name: "VIP", price: 150000, remaining: 2 };
+    expect(startingPrice({ ...event, tiers: [{ ...event.tiers[0], remaining: 0 }, vip] })).toBe(150000);
+  });
+  it("formats naira", () => {
+    expect(formatNaira(100000)).toBe("₦100,000");
     expect(formatNaira(0)).toBe("Free");
   });
 });

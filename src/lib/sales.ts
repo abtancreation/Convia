@@ -1,4 +1,4 @@
-import type { ConviaEvent, TicketTier } from "@/types";
+import type { ConviaEvent, Coupon, OrderLines, TicketTier } from "@/types";
 
 export const MAX_PER_ORDER = 10;
 
@@ -16,6 +16,22 @@ export function maxQuantity(tier: TicketTier): number {
   return Math.max(0, Math.min(cap, tier.remaining));
 }
 
-export function orderTotal(tier: TicketTier, quantity: number): number {
-  return tier.price * quantity;
+/**
+ * Service fee added at checkout. 6.8% is read from the design (₦6,800 on ₦100,000);
+ * the backend must own the real rule.
+ */
+export const FEE_RATE = 0.068;
+
+/** Preview of what the buyer pays. The server works out the amount that is charged. */
+export function orderLines(tier: TicketTier, quantity: number, coupon: Coupon | null = null): OrderLines {
+  const subtotal = tier.price * quantity;
+  const discount = coupon ? Math.round((subtotal * coupon.percentOff) / 100) : 0;
+  const fees = Math.round((subtotal - discount) * FEE_RATE);
+  return { subtotal, discount, fees, total: subtotal - discount + fees };
+}
+
+/** The cheapest ticket that can still be bought, or the cheapest one if none can. */
+export function startingPrice(event: ConviaEvent): number {
+  const available = event.tiers.filter((tier) => tier.remaining > 0);
+  return Math.min(...(available.length ? available : event.tiers).map((tier) => tier.price));
 }

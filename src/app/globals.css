@@ -117,3 +117,26 @@ body {
     radial-gradient(65% 75% at 0% 0%, rgb(146 80 130 / 0.5), transparent 100%),
     radial-gradient(60% 75% at 100% 0%, rgb(90 40 153 / 0.6), transparent 100%);
 }
+
+/* Gold at the top, orange on the left and plum at the end: event page, checkout and tickets. */
+.wash-event {
+  background:
+    radial-gradient(44rem 48rem at 0 0, rgb(255 207 1 / 0.34), transparent 100%),
+    radial-gradient(58rem 46rem at 100% 70rem, rgb(255 207 1 / 0.26), transparent 100%),
+    radial-gradient(48rem 52rem at 0 64rem, rgb(255 111 0 / 0.2), transparent 100%);
+}
+
+/* The end of the ticketing pages: plum and purple only, so the gold above stays warm. */
+.footer-glow-plum {
+  background:
+    radial-gradient(60% 48rem at 5% 88%, rgb(255 147 240 / 0.4), transparent 100%),
+    radial-gradient(60% 44rem at 85% 100%, rgb(90 40 153 / 0.6), transparent 100%);
+}
+
+/* Behind the ticket in the saved picture. */
+.ticket-picture {
+  background:
+    radial-gradient(110% 70% at 0 0, #524100, transparent),
+    radial-gradient(90% 60% at 100% 100%, #2b2000, transparent),
+    #000;
+}

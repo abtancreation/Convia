@@ -1,24 +1,27 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Attendee, Order } from "@/types";
-
-export type CheckoutStep = "tickets" | "details" | "payment";
+import type { Attendee, Coupon } from "@/types";
 
 type CheckoutState = {
   eventSlug: string | null;
-  step: CheckoutStep;
   tierId: string | null;
   quantity: number;
-  attendee: Attendee;
-  order: Order | null;
+  /** True once the buyer has moved on from choosing tickets. */
+  ticketsChosen: boolean;
+  /** Give each ticket its own attendee instead of putting them all in the buyer's name. */
+  assignTickets: boolean;
+  /** The buyer comes first. */
+  attendees: Attendee[];
+  coupon: Coupon | null;
 };
 
 const initialState: CheckoutState = {
   eventSlug: null,
-  step: "tickets",
   tierId: null,
   quantity: 1,
-  attendee: { name: "", email: "", phone: "" },
-  order: null,
+  ticketsChosen: false,
+  assignTickets: false,
+  attendees: [],
+  coupon: null,
 };
 
 const checkoutSlice = createSlice({
@@ -26,8 +29,9 @@ const checkoutSlice = createSlice({
   initialState,
   reducers: {
     started(state, action: PayloadAction<{ eventSlug: string; tierId: string }>) {
-      if (state.eventSlug === action.payload.eventSlug && !state.order) return;
-      return { ...initialState, ...action.payload, attendee: state.attendee };
+      if (state.eventSlug === action.payload.eventSlug) return;
+      // The buyer's own details carry over to the next event.
+      return { ...initialState, ...action.payload, attendees: state.attendees.slice(0, 1) };
     },
     tierSelected(state, action: PayloadAction<string>) {
       state.tierId = action.payload;
@@ -36,14 +40,20 @@ const checkoutSlice = createSlice({
     quantityChanged(state, action: PayloadAction<number>) {
       state.quantity = action.payload;
     },
-    stepChanged(state, action: PayloadAction<CheckoutStep>) {
-      state.step = action.payload;
+    ticketsConfirmed(state) {
+      state.ticketsChosen = true;
     },
-    attendeeSaved(state, action: PayloadAction<Attendee>) {
-      state.attendee = action.payload;
+    assignToggled(state, action: PayloadAction<boolean>) {
+      state.assignTickets = action.payload;
     },
-    orderPlaced(state, action: PayloadAction<Order>) {
-      state.order = action.payload;
+    attendeesSaved(state, action: PayloadAction<Attendee[]>) {
+      state.attendees = action.payload;
+    },
+    couponApplied(state, action: PayloadAction<Coupon | null>) {
+      state.coupon = action.payload;
+    },
+    completed(state) {
+      return { ...initialState, attendees: state.attendees.slice(0, 1) };
     },
   },
 });

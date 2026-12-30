@@ -26,17 +26,41 @@ export type ConviaEvent = {
   theme: CardTheme;
   /** Text after the start time, for example "Dawn". */
   endLabel?: string;
+  /** Square artwork for the event page and checkout. */
+  cover?: string;
+  /** Wide artwork (3:1) behind "Order Summary". */
+  wideBanner?: string;
+  organizer: { name: string; avatar: string };
+  registered?: number;
+  schedule?: { time: string; label: string }[];
+  /** Picture of the area around the venue. */
+  map?: string;
 };
 
 export type CardTheme = "yellow" | "orange" | "pink" | "lime" | "purple";
 
-export type Attendee = { name: string; email: string; phone: string };
+export type Attendee = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  /** Always optional. */
+  gender: string;
+};
 
-export type Order = {
+export type OrderStatus = "paid" | "pending" | "failed";
+
+export type OrderLines = { subtotal: number; discount: number; fees: number; total: number };
+
+export type Coupon = { code: string; percentOff: number };
+
+export type Order = OrderLines & {
   reference: string;
   eventSlug: string;
   tierName: string;
   quantity: number;
-  total: number;
-  attendee: Attendee;
+  /** The buyer comes first. Tickets without their own attendee belong to the buyer. */
+  attendees: Attendee[];
+  status: OrderStatus;
+  purchasedAt: string;
 };

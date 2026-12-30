@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { maxQuantity, orderTotal } from "@/lib/sales";
+import { maxQuantity, orderLines } from "@/lib/sales";
 import { checkoutActions } from "@/store/slices/checkoutSlice";
 import type { ConviaEvent } from "@/types";
 import { useAppDispatch, useAppSelector } from "./store";
@@ -13,16 +13,19 @@ export function useCheckout(event: ConviaEvent) {
     dispatch(checkoutActions.started({ eventSlug: event.slug, tierId: firstAvailable.id }));
   }, [dispatch, event.slug, firstAvailable.id]);
 
-  const current = state.eventSlug === event.slug && !state.order;
+  const current = state.eventSlug === event.slug;
   const tier = event.tiers.find((t) => current && t.id === state.tierId) ?? firstAvailable;
   const quantity = current ? Math.min(state.quantity, maxQuantity(tier)) : 1;
+  const coupon = current ? state.coupon : null;
 
   return {
     dispatch,
-    step: current ? state.step : ("tickets" as const),
-    attendee: state.attendee,
     tier,
     quantity,
-    total: orderTotal(tier, quantity),
+    coupon,
+    lines: orderLines(tier, quantity, coupon),
+    ticketsChosen: current && state.ticketsChosen,
+    assignTickets: current && state.assignTickets && quantity > 1,
+    attendees: state.attendees,
   };
 }

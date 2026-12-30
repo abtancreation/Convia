@@ -16,10 +16,10 @@ const legal = [
   { href: "/refunds", label: "Refund policy" },
 ];
 
-export function LandingFooter() {
+export function LandingFooter({ glow = "footer-glow" }: { glow?: string }) {
   return (
     <footer className="relative mt-24 lg:mt-40">
-      <div aria-hidden className="footer-glow pointer-events-none absolute inset-x-0 -top-[56.25rem] bottom-0 -z-10" />
+      <div aria-hidden className={`${glow} pointer-events-none absolute inset-x-0 -top-[56.25rem] bottom-0 -z-10`} />
       <div className="mx-auto w-full max-w-[86rem] px-6">
         <Image src="/landing/footer-logo.webp" alt="Convia" width={547} height={160} className="mx-auto h-auto w-[14.5625rem] md:w-[34.1875rem]" />
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-6 md:mt-20">
