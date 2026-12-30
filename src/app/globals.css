@@ -226,6 +226,8 @@ body {
   50% { translate: 0 calc(var(--bob, 0.5rem) * -1); }
 }
 .bob { animation: bob var(--bob-time, 5s) var(--bob-delay, 0s) ease-in-out infinite; }
+/* Digits have different widths, so they slide to their places while a number counts. */
+.count-digit { transition: transform 0.06s linear; }
 
 /* Clear glass with a lit edge, for the labels over the big numbers. */
 .glass-pill {

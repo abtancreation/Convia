@@ -1,10 +1,12 @@
-import { Lettering } from "@/components/ui/Lettering";
+import { CountUp } from "./CountUp";
 import { SectionTitle } from "./SectionTitle";
 
 /* Each number with its glass labels, placed from the number's own corner as in the design. */
 const stats = [
   {
-    art: "door-registered",
+    value: 1248,
+    word: "registered",
+    size: [272, 142],
     text: "1,248 registered",
     /** Where it stands on phones. */
     side: "self-start",
@@ -14,7 +16,9 @@ const stats = [
     ],
   },
   {
-    art: "door-checked",
+    value: 892,
+    word: "checked",
+    size: [214, 131],
     text: "892 checked in",
     side: "self-end mr-6",
     labels: [
@@ -23,7 +27,10 @@ const stats = [
     ],
   },
   {
-    art: "door-percent",
+    value: 71,
+    unit: "%",
+    word: "checked",
+    size: [214, 131],
     text: "71% checked in",
     side: "self-start ml-8",
     labels: [{ text: "Live attendance count", colour: "#ffcf01", place: "left-[9.8125rem] top-[8.9375rem] max-lg:left-[5rem] max-lg:top-[6.75rem]" }],
@@ -40,8 +47,8 @@ export function Doors() {
       </SectionTitle>
       <ul className="relative mx-auto mt-16 flex max-w-[64.6875rem] flex-col gap-20 [--lettering:0.75] md:mt-20 md:h-[8rem] md:flex-row md:justify-between md:gap-0 md:pr-12 lg:mt-[5.75rem] lg:h-[9.75rem] lg:pr-0 lg:[--lettering:1]">
         {stats.map((stat, i) => (
-          <li key={stat.art} className={`relative ${stat.side} md:m-0 md:self-start`}>
-            <Lettering name={stat.art} text={stat.text} className="max-w-none" />
+          <li key={stat.text} className={`relative ${stat.side} md:m-0 md:self-start`}>
+            <CountUp value={stat.value} unit={"unit" in stat ? stat.unit : undefined} word={stat.word} text={stat.text} width={stat.size[0]} height={stat.size[1]} />
             <ul>
               {stat.labels.map((label, k) => (
                 <li
