@@ -19,7 +19,7 @@ export function LandingHeader({ compact = false }: { compact?: boolean }) {
       </Link>
       <div className={`hidden items-center gap-4 lg:flex ${compact ? "" : "lg:mt-[1.3125rem]"}`}>
         <Link href="/login" className={`${pill} hover:bg-white/10`}>Login</Link>
-        <Link href="/signup" className={`${pill} bg-white text-black hover:bg-brand-800 hover:text-white`}>Create an Event</Link>
+        <Link href="/create" className={`${pill} bg-white text-black hover:bg-brand-800 hover:text-white`}>Create an Event</Link>
       </div>
       <MobileMenu />
     </header>

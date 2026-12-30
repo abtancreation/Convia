@@ -1,3 +1,2 @@
-export const sendMyTickets: (email: string) => Promise<void> = async () => {
-  throw new Error("Ticket emails aren't connected to the backend yet.");
-};
+/** Sample only: no email is sent until the backend is connected. */
+export async function sendMyTickets(): Promise<void> {}

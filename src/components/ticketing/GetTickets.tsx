@@ -9,7 +9,7 @@ import type { ConviaEvent } from "@/types";
 const pill = "flex h-15 w-full items-center justify-center rounded-full px-6 text-lg font-medium md:text-xl";
 
 /** The event page's main button. It changes when tickets are free, gone or no longer on sale. */
-export function GetTickets({ event }: { event: ConviaEvent }) {
+export function GetTickets({ event, preview = false }: { event: ConviaEvent; preview?: boolean }) {
   const state = useSaleState(event);
   const price = startingPrice(event);
 
@@ -29,9 +29,11 @@ export function GetTickets({ event }: { event: ConviaEvent }) {
       </div>
     );
   }
+  const label = price === 0 ? "Register for free" : `Get Tickets Now • ${formatNaira(price)}`;
+  if (preview) return <p className={`${pill} bg-yellow text-black`}>{label}</p>;
   return (
     <Link href={`/events/${event.slug}/checkout`} className={`${pill} bg-yellow text-black transition hover:brightness-95`}>
-      {price === 0 ? "Register for free" : `Get Tickets Now • ${formatNaira(price)}`}
+      {label}
     </Link>
   );
 }

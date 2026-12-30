@@ -1,73 +1,176 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ActionForm } from "@/components/ActionForm";
+import { PreviewNote } from "@/components/PreviewNote";
 import { Field } from "@/components/ui/Field";
+import { useAppDispatch } from "@/hooks/store";
+import { usePublish } from "@/hooks/usePublish";
 import * as auth from "@/services/authService";
+import { organizerActions } from "@/store/slices/organizerSlice";
+import type { User } from "@/types";
 
-const value = (data: FormData, key: string) => String(data.get(key) ?? "");
+const value = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
+const link = "text-center text-base leading-none font-medium hover:underline";
+const lightLink = "flex h-12 items-center justify-center rounded-full bg-white px-6 font-medium text-black transition hover:brightness-90";
+const query = (publish: boolean) => (publish ? "?next=publish" : "");
 
-export function LoginForm() {
+function samePasswords(data: FormData) {
+  if (value(data, "password") !== value(data, "confirm")) throw new Error("The passwords don’t match.");
+}
+
+/** After signing in: publish the waiting event, or open the workspace. */
+function useContinue(publish: boolean) {
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const publishDraft = usePublish();
+  return async (user: User) => {
+    dispatch(organizerActions.signedIn(user));
+    if (publish) await publishDraft(user);
+    else router.push("/workspace");
+  };
+}
+
+function Google() {
   return (
     <>
-      <ActionForm submitLabel="Log in" action={(d) => auth.logIn(value(d, "email"), value(d, "password"))}>
-        <Field label="Email" name="email" type="email" autoComplete="email" />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" />
-        <Link href="/forgot-password" className="self-end text-sm text-white/60 hover:text-white">
-          Forgot password?
-        </Link>
-      </ActionForm>
-      <p className="text-center text-sm">
-        Don’t have an account? <Link href="/signup" className="font-bold">Create one</Link>
-      </p>
+      <div className="flex items-center gap-4 text-sm leading-none font-light">
+        <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#545454]" />
+        or continue with
+        <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#545454]" />
+      </div>
+      <button
+        type="button"
+        onClick={() => toast.info("Google sign-in isn’t connected yet.")}
+        className="flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#181818] text-base text-[#a0a0a0] transition hover:bg-[#242424]"
+      >
+        <Image src="/pages/google.webp" alt="" width={96} height={96} className="size-6" />
+        Sign In With Google
+      </button>
     </>
   );
 }
 
-export function SignupForm() {
+export function LoginForm({ publish }: { publish: boolean }) {
+  const next = useContinue(publish);
   return (
     <>
+      <PreviewNote>Preview: accounts aren’t connected yet, so any email and password work. Don’t use a real password.</PreviewNote>
       <ActionForm
-        submitLabel="Create account"
-        action={(d) => auth.signUp(value(d, "name"), value(d, "email"), value(d, "password"))}
+        submitLabel="Log in"
+        action={async (d) => next(await auth.logIn(value(d, "email")))}
+        after={<p className="text-center">Don’t have an account? <Link href={`/signup${query(publish)}`} className="font-bold hover:underline">Create one</Link></p>}
       >
-        <Field label="Full name" name="name" autoComplete="name" />
-        <Field label="Email" name="email" type="email" autoComplete="email" />
-        <Field label="Password" name="password" type="password" minLength={8} autoComplete="new-password" />
+        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          aside={<Link href="/forgot-password" className="text-sm text-white/60 hover:text-white">Forgot Password?</Link>}
+        />
       </ActionForm>
-      <p className="text-center text-sm">
-        Already have an account? <Link href="/login" className="font-bold">Log in</Link>
-      </p>
+      <Google />
+    </>
+  );
+}
+
+export function SignupForm({ publish }: { publish: boolean }) {
+  const router = useRouter();
+  return (
+    <>
+      <PreviewNote>Preview: accounts aren’t connected yet and nothing is emailed. Don’t use a real password.</PreviewNote>
+      <ActionForm
+        submitLabel={publish ? "Create Account & Publish" : "Create Account"}
+        action={async (d) => {
+          samePasswords(d);
+          await auth.signUp(value(d, "name"), value(d, "email"));
+          router.push(`/verify${query(publish)}`);
+        }}
+        after={<p className="text-center">Already have an account? <Link href={`/login${query(publish)}`} className="font-bold hover:underline">Log in</Link></p>}
+      >
+        <Field label="Full Name" name="name" autoComplete="name" />
+        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
+        <Field label="Password" name="password" type="password" minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
+        <Field label="Confirm Password" name="confirm" type="password" minLength={8} autoComplete="new-password" />
+      </ActionForm>
+      <Google />
+    </>
+  );
+}
+
+export function VerifyForm({ publish }: { publish: boolean }) {
+  const next = useContinue(publish);
+  return (
+    <>
+      <div>
+        <h2 className="text-[1.75rem] leading-none font-medium tracking-tight md:text-4xl md:leading-none">Verify Email Address</h2>
+        <p className="mt-2 text-base leading-none font-light">A code has been sent to your mail</p>
+      </div>
+      <PreviewNote>Preview: no email was sent. Type any 6 digits to continue.</PreviewNote>
+      <ActionForm submitLabel="Verify Code" action={async (d) => next(await auth.verifyEmail(value(d, "code")))}>
+        <Field label="Verification Code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" />
+      </ActionForm>
     </>
   );
 }
 
 export function ForgotPasswordForm() {
+  const [email, setEmail] = useState("");
+  if (email) {
+    return (
+      <>
+        <PreviewNote>Preview: no email was sent, because accounts aren’t connected yet.</PreviewNote>
+        <p className="font-light">If there’s an account for <strong className="font-semibold break-words">{email}</strong>, a reset link will arrive there. It works for 30 minutes. Check your spam folder if you don’t see it.</p>
+        <button type="button" onClick={() => { void auth.requestPasswordReset(); toast.info("Preview: no email was sent."); }} className={`${lightLink} cursor-pointer`}>Resend link</button>
+        <Link href="/login" className={link}>Back to Log in</Link>
+      </>
+    );
+  }
   return (
     <>
-      <ActionForm submitLabel="Send reset link" action={(d) => auth.requestPasswordReset(value(d, "email"))}>
-        <Field label="Email" name="email" type="email" autoComplete="email" />
+      <ActionForm
+        submitLabel="Send reset link"
+        action={async (d) => {
+          await auth.requestPasswordReset();
+          setEmail(value(d, "email"));
+        }}
+      >
+        <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
       </ActionForm>
-      <Link href="/login" className="text-center text-sm font-semibold">Back to Log in</Link>
+      <Link href="/login" className={link}>Back to Log in</Link>
     </>
   );
 }
 
 export function ResetPasswordForm() {
+  const [done, setDone] = useState(false);
+  if (done) {
+    return (
+      <>
+        <p className="font-light">Your password is updated. You can now log in with your new password.</p>
+        <Link href="/login" className={lightLink}>Log in</Link>
+      </>
+    );
+  }
   return (
-    <ActionForm
-      submitLabel="Save password"
-      action={async (d) => {
-        if (value(d, "password") !== value(d, "confirm")) {
-          toast.error("The passwords don’t match.");
-          return;
-        }
-        await auth.resetPassword(value(d, "password"));
-      }}
-    >
-      <Field label="New password" name="password" type="password" minLength={8} autoComplete="new-password" />
-      <Field label="Confirm new password" name="confirm" type="password" minLength={8} autoComplete="new-password" />
-    </ActionForm>
+    <>
+      <PreviewNote>Preview: accounts aren’t connected yet, so this doesn’t change a password.</PreviewNote>
+      <ActionForm
+        submitLabel="Save password"
+        action={async (d) => {
+          samePasswords(d);
+          await auth.resetPassword();
+          setDone(true);
+        }}
+      >
+        <Field label="New password" name="password" type="password" minLength={8} autoComplete="new-password" />
+        <Field label="Confirm new password" name="confirm" type="password" minLength={8} autoComplete="new-password" />
+      </ActionForm>
+    </>
   );
 }

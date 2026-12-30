@@ -38,6 +38,7 @@ Figma: [CONVIA 2026](https://www.figma.com/design/kKTFDWDNTunWo5MG4eeRQf/CONVIA-
 Sample events for each checkout state: `/events/detty-december-fest`, `/events/community-meetup` (free),
 `/events/sold-out-night`, `/events/last-year-show` (sales ended). `CONVIA10` is a sample coupon.
 "Proceed to Payment" opens a test window where you choose whether the payment goes through, waits or fails.
+"Create an Event" starts at `/create`; drafts, sign-in and published events are samples kept in the browser tab too.
 Orders live in the browser tab until the backend is connected; `src/services/orderService.ts` is the file to replace.
 
 ## Built so far

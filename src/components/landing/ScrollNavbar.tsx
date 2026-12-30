@@ -29,7 +29,7 @@ export function ScrollNavbar() {
         </nav>
         <div className="hidden items-center gap-4 text-base leading-none font-medium whitespace-nowrap lg:flex">
           <Link href="/login" className="rounded-full px-6 py-4 transition hover:bg-white/10">Login</Link>
-          <Link href="/signup" className="rounded-full bg-white px-6 py-4 text-black transition hover:bg-brand-800 hover:text-white">
+          <Link href="/create" className="rounded-full bg-white px-6 py-4 text-black transition hover:bg-brand-800 hover:text-white">
             Create an Event
           </Link>
         </div>

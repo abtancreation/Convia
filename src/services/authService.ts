@@ -1,9 +1,33 @@
-// Placeholders: each call fails with a clear message until the backend is connected.
-function notConnected(): never {
-  throw new Error("Accounts aren't connected to the backend yet.");
+import type { User } from "@/types";
+import { read, write } from "./sampleStorage";
+
+/**
+ * Sample only: accounts aren't connected, so any details work, nothing is emailed
+ * and passwords are never kept. The signed-in name lasts as long as the browser tab.
+ */
+const USER = "convia-user";
+const PENDING = "convia-signup";
+
+export const currentUser = () => read<User>(USER);
+
+export async function logIn(email: string): Promise<User> {
+  const user = { name: email.split("@")[0], email };
+  write(USER, user);
+  return user;
 }
 
-export const logIn: (email: string, password: string) => Promise<void> = async () => notConnected();
-export const signUp: (name: string, email: string, password: string) => Promise<void> = async () => notConnected();
-export const requestPasswordReset: (email: string) => Promise<void> = async () => notConnected();
-export const resetPassword: (password: string) => Promise<void> = async () => notConnected();
+export async function signUp(name: string, email: string): Promise<void> {
+  write(PENDING, { name, email });
+}
+
+export async function verifyEmail(code: string): Promise<User> {
+  const user = read<User>(PENDING);
+  if (!user) throw new Error("Start by creating your account.");
+  if (!/^\d{6}$/.test(code)) throw new Error("The code has 6 digits.");
+  write(USER, user);
+  write(PENDING, null);
+  return user;
+}
+
+export async function requestPasswordReset(): Promise<void> {}
+export async function resetPassword(): Promise<void> {}

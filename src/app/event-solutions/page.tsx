@@ -165,7 +165,7 @@ export default function EventSolutionsPage() {
         title="Tell us what you're planning. We'll help make it happen."
         text="Whether you're organizing a conference for 500 people or a festival for thousands, our team can help you build and deliver the experience."
         actions={[
-          { href: "/signup", label: "Create an Event", kind: "glass" },
+          { href: "/create", label: "Create an Event", kind: "glass" },
           { href: contactHref, label: "Talk to Our Events Team", kind: "lime" },
         ]}
       />

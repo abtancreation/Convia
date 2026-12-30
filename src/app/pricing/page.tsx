@@ -17,7 +17,7 @@ const plans = [
     intro: "Everything you need to launch a simple event.",
     lead: "Include:",
     features: ["Event creation", "Public event page", "Basic ticketing", "Attendee registration", "QR tickets", "Basic check-in", "Basic event analytics", "Organizer dashboard"],
-    action: { label: "Create an Event", href: "/signup", style: "bg-white text-black" },
+    action: { label: "Create an Event", href: "/create", style: "bg-white text-black" },
   },
   {
     price: "₦50k",
@@ -57,7 +57,7 @@ export default function PricingPage() {
           <Link href={contactHref} className="flex h-12 items-center rounded-full border border-white/20 px-6 text-sm transition hover:bg-white/10 md:text-base">
             Talk to Our Events Team
           </Link>
-          <Link href="/signup" className="flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white md:text-base">
+          <Link href="/create" className="flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white md:text-base">
             Create an Event
           </Link>
         </div>
@@ -100,7 +100,7 @@ export default function PricingPage() {
             text="Create your event yourself with Convia or talk to our team about bringing your next experience to life."
             actions={[
               { href: contactHref, label: "Talk to Our Events Team", kind: "glass" },
-              { href: "/signup", label: "Create an Event", kind: "lime" },
+              { href: "/create", label: "Create an Event", kind: "lime" },
             ]}
           />
         </div>

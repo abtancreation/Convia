@@ -33,7 +33,7 @@ export function MarketingHero({ title, art, artWidth, text, counters = false }: 
           <Link href={contactHref} className="flex h-12 items-center rounded-full border border-white/20 px-6 text-sm transition hover:bg-white/10 md:text-base">
             Talk to Our Events Team
           </Link>
-          <Link href="/signup" className="flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white md:text-base">
+          <Link href="/create" className="flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-black transition hover:bg-brand-800 hover:text-white md:text-base">
             Create an Event
           </Link>
         </div>

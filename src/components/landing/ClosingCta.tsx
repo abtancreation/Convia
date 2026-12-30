@@ -24,7 +24,7 @@ export function ClosingCta({
   tone = "home",
   className = "lg:pt-20",
   actions = [
-    { href: "/signup", label: "Create an Event", kind: "glass" },
+    { href: "/create", label: "Create an Event", kind: "glass" },
     { href: "/events", label: "Explore Events", kind: "lime" },
   ],
 }: Props) {

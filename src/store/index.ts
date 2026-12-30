@@ -1,7 +1,8 @@
 import { configureStore } from "@reduxjs/toolkit";
 import checkout from "./slices/checkoutSlice";
+import organizer from "./slices/organizerSlice";
 
-export const makeStore = () => configureStore({ reducer: { checkout } });
+export const makeStore = () => configureStore({ reducer: { checkout, organizer } });
 
 export type AppStore = ReturnType<typeof makeStore>;
 export type RootState = ReturnType<AppStore["getState"]>;

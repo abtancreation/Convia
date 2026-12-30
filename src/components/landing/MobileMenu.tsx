@@ -14,7 +14,7 @@ export function MobileMenu() {
         <HamburgerMenu size="1.375rem" />
       </summary>
       <nav aria-label="Menu" className="absolute inset-x-4 top-full mt-3 flex flex-col rounded-3xl bg-surface p-3 text-base">
-        {[...navLinks, { href: "/login", label: "Login" }, { href: "/signup", label: "Create an Event" }].map((link) => (
+        {[...navLinks, { href: "/login", label: "Login" }, { href: "/create", label: "Create an Event" }].map((link) => (
           <Link
             key={link.href}
             href={link.href}

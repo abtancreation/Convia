@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useScrollSteps } from "@/hooks/useScrollSteps";
 
-const create = { label: "Create an Event", href: "/signup" };
+const create = { label: "Create an Event", href: "/create" };
 
 const moments = [
   { name: ["Concerts", "& Festivals"], text: "Manage large audiences, ticketing and entry.", photo: "concerts", colour: "#ff93f0", ink: "#000", action: { label: "Explore Events", href: "/events" } },

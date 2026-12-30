@@ -140,3 +140,21 @@ body {
     radial-gradient(90% 60% at 100% 100%, #2b2000, transparent),
     #000;
 }
+
+/* Accounts and fallback pages: amber, violet and pink. */
+.wash-auth {
+  background:
+    radial-gradient(60% 75% at 0 5%, rgb(255 169 114 / 0.32), transparent 100%),
+    radial-gradient(60% 75% at 95% 0, rgb(146 103 244 / 0.62), transparent 100%),
+    radial-gradient(55% 70% at 82% 85%, rgb(255 147 240 / 0.55), transparent 100%),
+    #000;
+}
+
+/* Signing up and creating an event: near black, with a little violet and orange. */
+.wash-night {
+  background:
+    radial-gradient(50% 70% at 10% 5%, rgb(146 103 244 / 0.12), transparent 100%),
+    radial-gradient(50% 65% at 85% 90%, rgb(255 111 0 / 0.17), transparent 100%),
+    radial-gradient(50% 60% at 85% 10%, rgb(69 69 69 / 0.2), transparent 100%),
+    #000;
+}

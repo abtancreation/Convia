@@ -64,3 +64,36 @@ export type Order = OrderLines & {
   status: OrderStatus;
   purchasedAt: string;
 };
+
+export type EventFormat = "In-person" | "Virtual" | "Hybrid";
+
+/** What an organizer has filled in so far. Text stays as typed until the event is published. */
+export type EventDraft = {
+  name: string;
+  format: EventFormat;
+  category: string;
+  description: string;
+  /** Data URL until uploads are connected. */
+  cover: string;
+  /** UTC offset, for example "+01:00". */
+  timeZone: string;
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
+  link: string;
+  venue: string;
+  address: string;
+  ticketKind: "Free" | "Paid";
+  ticketName: string;
+  /** Whole naira, digits only. */
+  price: string;
+  quantity: string;
+  collectPhone: boolean;
+  collectGender: boolean;
+  detailsFrom: "buyer" | "each";
+  questions: string[];
+  visibility: "public" | "private";
+};
+
+export type User = { name: string; email: string };

@@ -209,7 +209,7 @@ export default function ForOrganizersPage() {
         text="Build it with Convia and give your audience an experience worth showing up for."
         actions={[
           { href: contactHref, label: "Talk to Our Events Team", kind: "glass" },
-          { href: "/signup", label: "Create an Event", kind: "lime" },
+          { href: "/create", label: "Create an Event", kind: "lime" },
         ]}
       />
     </MarketingPage>
