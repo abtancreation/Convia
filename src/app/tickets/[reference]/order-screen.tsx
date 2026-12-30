@@ -10,6 +10,7 @@ import { OrderLinesList } from "@/components/checkout/OrderLinesList";
 import { glassPill, panel, yellowPill } from "@/components/checkout/styles";
 import { TopRow } from "@/components/ticketing/TopRow";
 import { TicketStub } from "@/components/tickets/TicketStub";
+import { useGuestList } from "@/hooks/useGuestList";
 import { getEvent } from "@/services/eventService";
 import { checkPayment, getOrder } from "@/services/orderService";
 import type { ConviaEvent, Order } from "@/types";
@@ -19,6 +20,7 @@ type Loaded = { order: Order; event: ConviaEvent };
 /** Everything that can follow a payment: the ticket, a payment still being checked, or one that failed. */
 export function OrderScreen({ reference }: { reference: string }) {
   const [loaded, setLoaded] = useState<Loaded | null | "loading">("loading");
+  const addToGuestList = useGuestList();
 
   useEffect(() => {
     let active = true;
@@ -66,7 +68,9 @@ export function OrderScreen({ reference }: { reference: string }) {
 
   async function checkAgain() {
     try {
-      setLoaded({ event, order: await checkPayment(order) });
+      const checked = await checkPayment(order);
+      if (checked.status === "paid") addToGuestList(checked);
+      setLoaded({ event, order: checked });
     } catch {
       toast.error("We couldn’t check your payment. Try again in a minute.");
     }

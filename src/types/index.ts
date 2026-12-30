@@ -97,3 +97,67 @@ export type EventDraft = {
 };
 
 export type User = { name: string; email: string };
+
+export type TicketType = {
+  id: string;
+  name: string;
+  price: number;
+  total: number;
+  startsAt: string;
+  endsAt: string;
+  active: boolean;
+  /** Most tickets one person can buy, or null for no limit. */
+  limit: number | null;
+  description: string;
+};
+
+export type Guest = {
+  /** The ticket ID, which is also what the QR code holds. */
+  id: string;
+  order: string;
+  name: string;
+  email: string;
+  ticketId: string;
+  registeredAt: string;
+  checkedIn?: { at: string; entryId: string };
+};
+
+export type Discount = {
+  id: string;
+  code: string;
+  ticketId: string;
+  percentOff: number;
+  quantity: number;
+  used: number;
+  startsAt: string;
+  endsAt: string;
+};
+
+export type EntryStatus = "active" | "paused" | "closed";
+
+export type EntryPoint = {
+  id: string;
+  name: string;
+  description: string;
+  /** Empty means every ticket can enter here. */
+  ticketIds: string[];
+  status: EntryStatus;
+  /** Closes by itself this many hours after opening, or never when null. */
+  hours: number | null;
+  openedAt: string;
+  staff?: number;
+};
+
+export type Activity = { id: string; text: string; detail: string; at: string };
+
+/** Everything an organizer manages for one event. Counts are always worked out from `guests`. */
+export type WorkspaceEvent = {
+  event: ConviaEvent;
+  /** Published from this browser, so it has no public page yet. */
+  own: boolean;
+  tickets: TicketType[];
+  guests: Guest[];
+  discounts: Discount[];
+  entries: EntryPoint[];
+  activity: Activity[];
+};

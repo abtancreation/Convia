@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { EventCover } from "@/components/ticketing/EventCover";
 import { TopRow } from "@/components/ticketing/TopRow";
 import { useCheckout } from "@/hooks/useCheckout";
+import { useGuestList } from "@/hooks/useGuestList";
 import { useSaleState } from "@/hooks/useSaleState";
 import { createOrder } from "@/services/orderService";
 import { checkoutActions } from "@/store/slices/checkoutSlice";
@@ -21,6 +22,7 @@ export function Checkout({ event }: { event: ConviaEvent }) {
   const { dispatch, tier, quantity, lines, ticketsChosen, attendees } = checkout;
   const state = useSaleState(event);
   const [pending, setPending] = useState(false);
+  const addToGuestList = useGuestList();
 
   // The step lives in the address, so the phone's back button goes back one step.
   // A step whose earlier answers are missing falls back to the last one that works.
@@ -41,6 +43,7 @@ export function Checkout({ event }: { event: ConviaEvent }) {
     setPending(true);
     try {
       const order = await createOrder({ ...lines, eventSlug: event.slug, tierName: tier.name, quantity, attendees: people, status });
+      if (status === "paid") addToGuestList(order);
       if (status !== "failed") dispatch(checkoutActions.completed());
       router.push(`/tickets/${order.reference}`);
     } catch {

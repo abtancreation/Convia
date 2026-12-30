@@ -26,6 +26,9 @@ const organizerSlice = createSlice({
     signedIn(state, action: PayloadAction<User>) {
       state.user = action.payload;
     },
+    signedOut(state) {
+      state.user = null;
+    },
     eventPublished(state, action: PayloadAction<ConviaEvent>) {
       state.published = action.payload;
       state.draft = emptyDraft;

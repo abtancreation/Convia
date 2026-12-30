@@ -41,6 +41,9 @@ describe("event drafts", () => {
     expect(draftToEvent({ ...draft, ticketKind: "Free" }, "Ada", cities).tiers[0].price).toBe(0);
     expect(draftToEvent({ ...draft, address: "Trans Amadi, Port Harcourt" }, "Ada", cities).city).toBe("Port-Harcourt");
   });
+  it("never reuses another event's address", () => {
+    expect(draftToEvent(draft, "Ada", cities, ["lagos-design-summit", "lagos-design-summit-2"]).slug).toBe("lagos-design-summit-3");
+  });
   it("makes readable addresses", () => {
     expect(slugify("Pàdé: Owambe Night!")).toBe("pade-owambe-night");
   });

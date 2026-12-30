@@ -1,0 +1,51 @@
+"use client";
+
+import { Add, ArrowRight2, Money, Profile2User, Setting2, StatusUp } from "iconsax-reactjs";
+import Link from "next/link";
+import { useAppDispatch } from "@/hooks/store";
+import { useWork } from "@/hooks/useWork";
+import { formatCardDate } from "@/lib/dates";
+import { logOut } from "@/services/authService";
+import { organizerActions } from "@/store/slices/organizerSlice";
+import { wide, wideBrand } from "./ui";
+
+/** The phone's fourth tab: everything that doesn't fit in the tab bar. */
+export function MoreMenu() {
+  const { work, summary, base } = useWork();
+  const dispatch = useAppDispatch();
+  const links = [
+    { href: `${base}/attendees`, label: "Attendees", detail: `${summary.sold.toLocaleString("en-NG")} people · ${summary.checkedIn.toLocaleString("en-NG")} checked in`, Icon: Profile2User },
+    { href: `${base}/analytics`, label: "Analytics", detail: "Sales, audience and sources", Icon: StatusUp },
+    { href: `${base}/payouts`, label: "Payouts", detail: "Withdraw your ticket sales", Icon: Money },
+    { href: `${base}/settings`, label: "Settings", detail: "Event, tickets and notifications", Icon: Setting2 },
+  ];
+
+  async function leave() {
+    await logOut();
+    // The sign-in check around the workspace then opens the log in page.
+    dispatch(organizerActions.signedOut());
+  }
+
+  return (
+    <div className="lg:max-w-[33rem]">
+      <h1 className="text-[1.75rem] leading-none font-medium">More</h1>
+      <div className="mt-6 rounded-2xl bg-white p-4">
+        <p className="leading-tight font-semibold">{work.event.title}</p>
+        <p className="mt-1.5 text-sm text-[#5c5c5c]">{formatCardDate(work.event.startsAt)} · Published</p>
+      </div>
+      <ul className="mt-4 rounded-2xl bg-white p-2">
+        {links.map(({ href, label, detail, Icon }) => (
+          <li key={label}>
+            <Link href={href} className="flex items-center gap-3 rounded-xl p-2.5 hover:bg-panel">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-panel"><Icon size="1.25rem" /></span>
+              <span className="min-w-0 flex-1 leading-tight font-medium">{label}<span className="block truncate text-sm leading-snug font-normal text-[#5c5c5c]">{detail}</span></span>
+              <ArrowRight2 size="1.25rem" className="text-[#8c8c8c]" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link href="/create" className={`${wideBrand} mt-8 h-14`}><Add size="1.25rem" /> Create Event</Link>
+      <button type="button" onClick={leave} className={`${wide} mt-4 bg-white text-danger`}>Log Out</button>
+    </div>
+  );
+}

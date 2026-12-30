@@ -1,10 +1,11 @@
 "use client";
 
-import { Add, ArrowDown2, Calendar, Clock, Image as ImageIcon, Trash } from "iconsax-reactjs";
+import { Add, Image as ImageIcon, Trash } from "iconsax-reactjs";
 import Image from "next/image";
-import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { categoryTabs } from "@/components/categories";
+import { digits, grouped, Labelled, Select, Text, When } from "@/components/ui/light-form";
 import { readCover } from "@/lib/cover";
 import type { EventDraft, EventFormat } from "@/types";
 
@@ -17,69 +18,6 @@ const zones = [
   ["+02:00", "Central and South Africa Time (CAT, SAST)"],
   ["+03:00", "East Africa Time (EAT)"],
 ];
-
-const box = "flex h-14 w-full items-center rounded border border-[#d8d8d8] bg-white focus-within:border-brand";
-const inner = "h-full w-full min-w-0 bg-transparent px-4 text-lg font-light placeholder:text-[#767676] focus:outline-none";
-const digits = (text: string) => text.replace(/\D/g, "").slice(0, 9).replace(/^0+(?=\d)/, "");
-const grouped = (text: string) => (text ? Number(text).toLocaleString("en-NG") : "");
-
-function Labelled({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={id} className="text-base leading-none">{label}</label>
-      {children(id)}
-    </div>
-  );
-}
-
-type TextProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & { label: string; onText: (text: string) => void; before?: ReactNode; after?: ReactNode };
-
-function Text({ label, onText, before, after, ...input }: TextProps) {
-  return (
-    <Labelled label={label}>
-      {(id) => (
-        <span className={box}>
-          {before}
-          <input id={id} required {...input} onChange={(e) => onText(e.target.value)} className={inner} />
-          {after}
-        </span>
-      )}
-    </Labelled>
-  );
-}
-
-function Select({ label, onText, children, ...select }: Omit<SelectHTMLAttributes<HTMLSelectElement>, "onChange"> & { label: string; onText: (text: string) => void }) {
-  return (
-    <Labelled label={label}>
-      {(id) => (
-        <span className={`${box} relative`}>
-          <select id={id} required {...select} onChange={(e) => onText(e.target.value)} className={`${inner} cursor-pointer appearance-none pr-12`}>{children}</select>
-          <ArrowDown2 size="1.5rem" className="pointer-events-none absolute right-4 text-[#7a7a7a]" />
-        </span>
-      )}
-    </Labelled>
-  );
-}
-
-/** A native date or time box, with the design's icon in place of the browser's. */
-function When({ label, type, value, onText, min }: { label: string; type: "date" | "time"; value: string; onText: (text: string) => void; min?: string }) {
-  const Icon = type === "date" ? Calendar : Clock;
-  return (
-    <span className={`${box} relative pl-4`}>
-      <Icon size="1.5rem" className="shrink-0 text-[#7a7a7a]" />
-      <input
-        type={type}
-        aria-label={label}
-        required
-        value={value}
-        min={min}
-        onChange={(e) => onText(e.target.value)}
-        className={`${inner} appearance-none px-1.5 text-left [color-scheme:light] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`}
-      />
-    </span>
-  );
-}
 
 export function NameFields({ draft, change }: StepProps) {
   return (

@@ -5,22 +5,32 @@ import { Provider } from "react-redux";
 import { Toaster } from "sonner";
 import { currentUser } from "@/services/authService";
 import { loadDraft, loadPublished, saveDraft } from "@/services/organizerService";
+import { loadWorkspace, saveWorkspace } from "@/services/workspaceService";
 import { makeStore } from "@/store";
 import { organizerActions } from "@/store/slices/organizerSlice";
+import { workspaceActions } from "@/store/slices/workspaceSlice";
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [store] = useState(makeStore);
+  // The untouched state is kept so late-loading parts first match what the server sent.
+  const [{ store, initial }] = useState(() => {
+    const created = makeStore();
+    return { store: created, initial: created.getState() };
+  });
 
-  // Bring back a half-finished event after a refresh, and keep saving it as it changes.
+  // Bring back drafts and workspace changes after a refresh, and keep saving them as they change.
   useEffect(() => {
     store.dispatch(organizerActions.loaded({ user: currentUser(), draft: loadDraft(), published: loadPublished() }));
+    store.dispatch(workspaceActions.loaded(loadWorkspace()));
     let saved = store.getState().organizer.draft;
+    let savedEvents = store.getState().workspace.events;
     let timer = 0;
     const save = () => {
       const { draft } = store.getState().organizer;
-      if (draft === saved) return;
+      const { events } = store.getState().workspace;
+      if (draft !== saved) saveDraft(draft);
+      if (events !== savedEvents) saveWorkspace(events);
       saved = draft;
-      saveDraft(draft);
+      savedEvents = events;
     };
     const stop = store.subscribe(() => {
       clearTimeout(timer);
@@ -35,7 +45,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, [store]);
 
   return (
-    <Provider store={store}>
+    <Provider store={store} serverState={initial}>
       {children}
       <Toaster position="top-center" richColors />
     </Provider>

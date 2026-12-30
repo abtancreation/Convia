@@ -11,8 +11,9 @@ const pill = "flex h-15 w-full items-center justify-center rounded-full px-6 tex
 /** The event page's main button. It changes when tickets are free, gone or no longer on sale. */
 export function GetTickets({ event, preview = false }: { event: ConviaEvent; preview?: boolean }) {
   const state = useSaleState(event);
-  const price = startingPrice(event);
+  const price = event.tiers.length ? startingPrice(event) : 0;
 
+  if (event.tiers.length === 0) return <p className={`${pill} bg-white/10 text-white/60`}>Tickets aren’t on sale yet</p>;
   if (state === "sold_out") {
     return (
       <div className="flex flex-col gap-4">

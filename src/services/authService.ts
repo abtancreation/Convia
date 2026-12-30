@@ -16,6 +16,10 @@ export async function logIn(email: string): Promise<User> {
   return user;
 }
 
+export async function logOut(): Promise<void> {
+  write(USER, null);
+}
+
 export async function signUp(name: string, email: string): Promise<void> {
   write(PENDING, { name, email });
 }

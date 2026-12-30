@@ -158,3 +158,62 @@ body {
     radial-gradient(50% 60% at 85% 10%, rgb(69 69 69 / 0.2), transparent 100%),
     #000;
 }
+
+/* Organizer workspace: violet, orange and faint upright stripes. Phones get the gold glow. */
+.wash-workspace {
+  background:
+    repeating-linear-gradient(to right, rgb(255 255 255 / 0.022) 0 1.5rem, rgb(0 0 0 / 0.05) 5.5rem 6rem),
+    radial-gradient(45rem 38rem at 14% 0, rgb(90 40 153 / 0.42), transparent 100%),
+    radial-gradient(48rem 50rem at 98% 85%, rgb(255 111 0 / 0.19), transparent 100%),
+    #050306;
+}
+@media (max-width: 1023px) {
+  .wash-workspace {
+    background:
+      radial-gradient(30rem 22rem at 15% 0, rgb(255 207 1 / 0.36), transparent 100%),
+      #080600;
+  }
+}
+
+/* The light panel steps around the icon rail on wide screens. */
+@media (min-width: 1024px) {
+  .workspace-panel {
+    isolation: isolate;
+    position: relative;
+    background:
+      radial-gradient(circle at 100% 100%, var(--color-panel) calc(2.5rem - 0.5px), transparent 2.5rem) 5.5rem 0 / 2.5rem 2.5rem no-repeat,
+      linear-gradient(var(--color-panel), var(--color-panel)) 5.5rem 2.45rem / 3rem calc(100% - 2.45rem) no-repeat,
+      linear-gradient(var(--color-panel), var(--color-panel)) 100% 0 / calc(100% - 7.95rem) 100% no-repeat;
+    border-radius: 2.5rem;
+    clip-path: inset(0 round 2.5rem);
+  }
+  .workspace-panel::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+      radial-gradient(circle at 0 0, transparent calc(2.5rem - 0.5px), var(--color-panel) 2.5rem) 3rem 30rem / 2.5rem 2.5rem no-repeat;
+  }
+  .workspace-panel::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 32.5rem;
+    bottom: 0;
+    left: 0;
+    width: 6rem;
+    background: var(--color-panel);
+    border-top-left-radius: 2.5rem;
+  }
+}
+
+/* My Events cards: straight on the left, scalloped along the other three sides. */
+@utility stub-edge {
+  --r: 1.25rem;
+  mask:
+    linear-gradient(#000 0 0) 0 50% / calc(100% - var(--r) + 1px) calc(100% - var(--r) * 2 + 2px) no-repeat,
+    radial-gradient(circle at 50% 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) 0 0 / calc(var(--r) * 1.8) var(--r) round no-repeat,
+    radial-gradient(circle at 50% 0, #000 calc(var(--r) - 0.5px), transparent var(--r)) 0 100% / calc(var(--r) * 1.8) var(--r) round no-repeat,
+    radial-gradient(circle at 0 50%, #000 calc(var(--r) - 0.5px), transparent var(--r)) 100% 0 / var(--r) calc(var(--r) * 1.8) no-repeat round;
+}

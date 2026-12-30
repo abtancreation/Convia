@@ -71,19 +71,22 @@ export const slugify = (name: string) =>
     .replace(/^-+|-+$/g, "") || "event";
 
 /** Turns a finished draft into an event. */
-export function draftToEvent(draft: EventDraft, organizer: string, cities: string[]): ConviaEvent {
+export function draftToEvent(draft: EventDraft, organizer: string, cities: string[], taken: string[] = []): ConviaEvent {
   const startsAt = `${draft.startDate}T${draft.startTime}:00${draft.timeZone}`;
   const online = draft.format === "Virtual";
   const place = `${draft.venue.trim()}, ${draft.address.trim()}`;
   const known = cities.find((city) => place.toLowerCase().includes(city.toLowerCase().replace("-", " ")) || place.toLowerCase().includes(city.toLowerCase()));
-  const paragraphs = draft.address.split(",");
+  const address = draft.address.split(",");
+  const name = slugify(draft.name);
+  let slug = name;
+  for (let copy = 2; taken.includes(slug); copy += 1) slug = `${name}-${copy}`;
   return {
-    slug: slugify(draft.name),
+    slug,
     title: draft.name.trim(),
     subtitle: "",
     description: draft.description.trim(),
     venue: online ? "Online" : place,
-    city: online ? "Online" : (known ?? paragraphs[paragraphs.length - 1].trim()),
+    city: online ? "Online" : (known ?? address[address.length - 1].trim()),
     categories: [draft.category],
     startsAt,
     salesEndAt: startsAt,

@@ -1,8 +1,10 @@
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { firstUnfinished } from "@/lib/eventDraft";
+import { newWorkspaceEvent } from "@/lib/workspace";
 import { publishEvent } from "@/services/organizerService";
 import { organizerActions } from "@/store/slices/organizerSlice";
+import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { User } from "@/types";
 import { useAppDispatch, useAppSelector } from "./store";
 
@@ -11,6 +13,7 @@ export function usePublish() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const draft = useAppSelector((state) => state.organizer.draft);
+  const events = useAppSelector((state) => state.workspace.events);
 
   return useCallback(
     async (user: User) => {
@@ -19,9 +22,12 @@ export function usePublish() {
         router.push(`/create?step=${unfinished}`);
         return;
       }
-      dispatch(organizerActions.eventPublished(await publishEvent(draft, user)));
+      const slugs = events.map((work) => work.event.slug);
+      const event = await publishEvent(draft, user, slugs);
+      dispatch(workspaceActions.eventAdded(newWorkspaceEvent(event, draft, Date.now())));
+      dispatch(organizerActions.eventPublished(event));
       router.push("/create/published");
     },
-    [dispatch, draft, router],
+    [dispatch, draft, events, router],
   );
 }

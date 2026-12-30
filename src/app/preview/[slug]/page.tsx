@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { PublishedPreview } from "@/components/create/Published";
+import { EventPreview } from "@/components/create/Published";
 import { TicketingPage } from "@/components/ticketing/TicketingPage";
 
 export const metadata: Metadata = { title: "Event preview", robots: { index: false } };
 
-export default function PreviewPage() {
+export default async function PreviewPage({ params }: PageProps<"/preview/[slug]">) {
   return (
     <TicketingPage>
-      <PublishedPreview />
+      <EventPreview slug={(await params).slug} />
     </TicketingPage>
   );
 }

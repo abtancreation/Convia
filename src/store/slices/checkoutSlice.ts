@@ -36,6 +36,7 @@ const checkoutSlice = createSlice({
     tierSelected(state, action: PayloadAction<string>) {
       state.tierId = action.payload;
       state.quantity = 1;
+      state.coupon = null;
     },
     quantityChanged(state, action: PayloadAction<number>) {
       state.quantity = action.payload;

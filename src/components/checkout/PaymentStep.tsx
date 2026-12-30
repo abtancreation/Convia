@@ -1,7 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useAppSelector } from "@/hooks/store";
 import type { useCheckout } from "@/hooks/useCheckout";
 import { formatNaira } from "@/lib/money";
+import { organizerDiscount } from "@/lib/workspace";
 import { findCoupon } from "@/services/orderService";
 import { checkoutActions } from "@/store/slices/checkoutSlice";
 import type { ConviaEvent, OrderStatus } from "@/types";
@@ -26,12 +28,14 @@ export function PaymentStep({ event, checkout, pending, onPay }: Props) {
   const { dispatch, tier, quantity, lines, coupon } = checkout;
   const dialog = useRef<HTMLDialogElement>(null);
   const [checking, setChecking] = useState(false);
+  const work = useAppSelector((state) => state.workspace.events.find((item) => item.event.slug === event.slug));
 
   async function applyCoupon(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const code = String(new FormData(e.currentTarget).get("coupon"));
     setChecking(true);
     try {
-      const found = await findCoupon(String(new FormData(e.currentTarget).get("coupon")));
+      const found = (work && organizerDiscount(work, code, tier.name, Date.now())) ?? (await findCoupon(code));
       dispatch(checkoutActions.couponApplied(found));
       toast.success(`${found.code} applied: ${found.percentOff}% off`);
     } catch (error) {
