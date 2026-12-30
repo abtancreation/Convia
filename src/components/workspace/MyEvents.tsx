@@ -33,6 +33,7 @@ function EventCard({ work, look, now }: { work: WorkspaceEvent; look: (typeof lo
         </Link>
       </div>
       <div className={`flex min-w-0 flex-1 flex-col justify-center rounded-b-3xl p-6 sm:stub-edge sm:rounded-none sm:py-8 sm:pr-9 sm:pl-6 ${look.tint}`}>
+        {work.cancelled && <p className="mb-2 w-fit rounded-full bg-[#fdeceb] px-3 py-1.5 text-xs leading-none font-medium text-[#b3261e]">Cancelled</p>}
         <h2 className="line-clamp-2 text-2xl leading-[1.1] font-bold">{event.title}</h2>
         <div className={`mt-3 flex flex-col gap-2 text-sm leading-none ${look.ink}`}>
           <p className="flex items-center gap-1"><Location size="1rem" className="shrink-0" /><span className="truncate leading-tight">{event.venue}</span></p>

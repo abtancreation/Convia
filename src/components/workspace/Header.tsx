@@ -80,7 +80,7 @@ export function Header() {
         <Popover label="Notifications" button={<Notification size="1.5rem" className="size-5 lg:size-6" />}>
           {() => <p>No new notifications.</p>}
         </Popover>
-        <Popover label="Your account" button={<Image src="/events/avatar-a.webp" alt="" width={160} height={160} className="size-full" />}>
+        <Popover label="Your account" button={<Image src={user?.photo ?? "/events/avatar-a.webp"} alt="" width={160} height={160} unoptimized={Boolean(user?.photo)} className="size-full object-cover" />}>
           {(close) => (
             <>
               <p className="truncate font-semibold">{user?.name}</p>

@@ -6,7 +6,7 @@ const time = (iso: string) => new Date(iso).getTime();
 const lagosDay = (ms: number) => Math.floor((ms + LAGOS) / DAY);
 
 export type TicketRow = TicketType & { sold: number; left: number; status: TicketStatus };
-export type TicketStatus = "Active" | "Sold out" | "Scheduled" | "Sales ended" | "Inactive";
+export type TicketStatus = "Active" | "Sold out" | "Scheduled" | "Sales ended" | "Paused" | "Inactive";
 
 export function ticketStatus(ticket: TicketType, sold: number, now: number): TicketStatus {
   if (!ticket.active) return "Inactive";
@@ -19,12 +19,14 @@ export function ticketStatus(ticket: TicketType, sold: number, now: number): Tic
 /** Every number the workspace shows, counted from the guest list. */
 export function summarize(work: WorkspaceEvent, now: number) {
   const soldBy = new Map<string, number>();
+  let revenue = 0;
   let checkedIn = 0;
   let today = 0;
   let thisWeek = 0;
   let lastWeek = 0;
   for (const guest of work.guests) {
     soldBy.set(guest.ticketId, (soldBy.get(guest.ticketId) ?? 0) + 1);
+    revenue += guest.paid;
     if (guest.checkedIn) checkedIn += 1;
     const at = time(guest.registeredAt);
     if (lagosDay(at) === lagosDay(now)) today += 1;
@@ -33,7 +35,10 @@ export function summarize(work: WorkspaceEvent, now: number) {
   }
   const rows: TicketRow[] = work.tickets.map((ticket) => {
     const sold = soldBy.get(ticket.id) ?? 0;
-    return { ...ticket, sold, left: Math.max(0, ticket.total - sold), status: ticketStatus(ticket, sold, now) };
+    let status = ticketStatus(ticket, sold, now);
+    if (work.cancelled) status = "Sales ended";
+    else if (work.salesPaused && status === "Active") status = "Paused";
+    return { ...ticket, sold, left: Math.max(0, ticket.total - sold), status };
   });
   const sold = work.guests.length;
   const capacity = rows.reduce((sum, row) => sum + row.total, 0);
@@ -42,7 +47,7 @@ export function summarize(work: WorkspaceEvent, now: number) {
     sold,
     capacity,
     left: rows.reduce((sum, row) => sum + row.left, 0),
-    revenue: rows.reduce((sum, row) => sum + row.sold * row.price, 0),
+    revenue,
     checkedIn,
     waiting: sold - checkedIn,
     today,
@@ -65,9 +70,9 @@ export function listOrders(work: WorkspaceEvent): OrderRow[] {
     const order = orders.get(guest.order);
     if (order) {
       order.count += 1;
-      order.amount += ticket?.price ?? 0;
+      order.amount += guest.paid;
     } else {
-      orders.set(guest.order, { id: guest.order, buyer: guest.name, ticket: ticket?.name ?? "", amount: ticket?.price ?? 0, at: guest.registeredAt, count: 1 });
+      orders.set(guest.order, { id: guest.order, buyer: guest.name, ticket: ticket?.name ?? "", amount: guest.paid, at: guest.registeredAt, count: 1 });
     }
   }
   return [...orders.values()]
@@ -79,10 +84,12 @@ export type Notice = { good: boolean; text: string; detail: string };
 
 /** What the organizer should look at, most urgent first. */
 export function listNotices(work: WorkspaceEvent, now: number): Notice[] {
+  if (work.cancelled) return [{ good: false, text: "This event was cancelled", detail: work.cancelled.reason }];
   const { rows } = summarize(work, now);
   const over = time(work.event.startsAt) < now;
   const notices: Notice[] = [];
   if (!over) {
+    if (work.salesPaused) notices.push({ good: false, text: "Ticket sales are paused", detail: "Allow them again in Settings." });
     for (const row of rows) {
       if (row.status === "Sold out") notices.push({ good: false, text: `${row.name} tickets are sold out`, detail: "Add more tickets to keep selling." });
       else if (row.status === "Active" && row.left <= row.total * 0.4 && row.sold > 0)
@@ -165,11 +172,12 @@ export function checkInRate(guests: Guest[]): { at: string; count: number }[] {
 
 export type ScanResult =
   | { kind: "closed"; status: EntryStatus }
-  | { kind: "invalid" }
+  | { kind: "invalid" | "cancelled" }
   | { kind: "already" | "wrong" | "ready"; guest: Guest };
 
 /** Decides what a scanned or typed ticket ID means at one entry point. */
 export function lookUpTicket(work: WorkspaceEvent, entry: EntryPoint, code: string, now: number): ScanResult {
+  if (work.cancelled) return { kind: "cancelled" };
   const status = entryStatus(entry, now);
   if (status !== "active") return { kind: "closed", status };
   const id = code.trim().toUpperCase();
@@ -214,6 +222,10 @@ export function newWorkspaceEvent(event: ConviaEvent, draft: EventDraft, now: nu
     discounts: [],
     entries: [],
     activity: [{ id: `published-${now}`, text: "Event published", detail: event.title, at }],
+    payouts: [],
+    views: {},
+    muted: ["Payout update"],
+    salesPaused: false,
   };
 }
 
@@ -221,8 +233,10 @@ export function newWorkspaceEvent(event: ConviaEvent, draft: EventDraft, now: nu
 export function guestsFromOrder(order: Order, tickets: TicketType[]): Guest[] {
   const ticket = tickets.find((item) => item.name === order.tierName);
   if (!ticket) return [];
+  // Shared out in whole naira, so the tickets always add up to the order.
+  const spent = order.subtotal - order.discount;
   return Array.from({ length: order.quantity }, (_, i) => {
     const person = order.attendees[i] ?? order.attendees[0];
-    return { id: `${order.reference}-${i + 1}`, order: order.reference, name: `${person.firstName} ${person.lastName}`, email: person.email, ticketId: ticket.id, registeredAt: order.purchasedAt };
+    return { id: `${order.reference}-${i + 1}`, order: order.reference, name: `${person.firstName} ${person.lastName}`, email: person.email, ticketId: ticket.id, registeredAt: order.purchasedAt, paid: Math.floor(spent / order.quantity) + (i < spent % order.quantity ? 1 : 0) };
   });
 }

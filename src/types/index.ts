@@ -33,6 +33,11 @@ export type ConviaEvent = {
   organizer: { name: string; avatar: string };
   registered?: number;
   schedule?: { time: string; label: string }[];
+  endsAt?: string;
+  format?: EventFormat;
+  /** Where an online event happens. Only for people with a ticket. */
+  link?: string;
+  visibility?: "public" | "private";
   /** Picture of the area around the venue. */
   map?: string;
 };
@@ -96,7 +101,7 @@ export type EventDraft = {
   visibility: "public" | "private";
 };
 
-export type User = { name: string; email: string };
+export type User = { name: string; email: string; phone?: string; /** Data URL until uploads are connected. */ photo?: string };
 
 export type TicketType = {
   id: string;
@@ -119,6 +124,11 @@ export type Guest = {
   email: string;
   ticketId: string;
   registeredAt: string;
+  /** What this ticket cost, after any discount and before the service fee. */
+  paid: number;
+  /** Unknown for real orders until checkout asks for it. */
+  city?: string;
+  source?: string;
   checkedIn?: { at: string; entryId: string };
 };
 
@@ -150,6 +160,25 @@ export type EntryPoint = {
 
 export type Activity = { id: string; text: string; detail: string; at: string };
 
+/** Only the last four digits are ever kept in the browser. */
+export type BankAccount = { id: string; bank: string; last4: string; name: string };
+
+export type PayoutStatus = "pending" | "paid" | "failed" | "cancelled";
+
+export type Payout = {
+  id: string;
+  amount: number;
+  fee: number;
+  account: BankAccount;
+  status: PayoutStatus;
+  requestedAt: string;
+  settledAt?: string;
+  /** Why a payout failed. */
+  reason?: string;
+};
+
+export type PayoutSchedule = "manual" | "automatic";
+
 /** Everything an organizer manages for one event. Counts are always worked out from `guests`. */
 export type WorkspaceEvent = {
   event: ConviaEvent;
@@ -160,4 +189,13 @@ export type WorkspaceEvent = {
   discounts: Discount[];
   entries: EntryPoint[];
   activity: Activity[];
+  payouts: Payout[];
+  /** Event page visits per Lagos day, "2027-08-22". Empty until visits are tracked. */
+  views: Record<string, number>;
+  /** Messages the organizer has switched off. */
+  muted: string[];
+  salesPaused: boolean;
+  cancelled?: { reason: string; at: string };
 };
+
+export type Workspace = { events: WorkspaceEvent[]; accounts: BankAccount[]; schedule: PayoutSchedule };

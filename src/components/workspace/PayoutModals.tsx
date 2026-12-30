@@ -1,0 +1,274 @@
+"use client";
+
+import { DocumentDownload, Trash } from "iconsax-reactjs";
+import Image from "next/image";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { PreviewNote } from "@/components/PreviewNote";
+import { digits, grouped, Select, Text } from "@/components/ui/light-form";
+import { useAppDispatch, useAppSelector } from "@/hooks/store";
+import { useWork } from "@/hooks/useWork";
+import { formatEventDate } from "@/lib/dates";
+import { printTable } from "@/lib/download";
+import { balance, banks, maskAccount, nextPayoutId, PAYOUT_HOURS, payoutStatus, transferFee, withdrawProblem } from "@/lib/payouts";
+import { workspaceActions } from "@/store/slices/workspaceSlice";
+import type { BankAccount, Payout, PayoutSchedule, PayoutStatus } from "@/types";
+import { Chip, type ChipTone, Modal, smallBrand, wideBrand, wideSoft } from "./ui";
+
+const naira = (value: number) => `₦${value.toLocaleString("en-NG")}`;
+const errorText = "leading-tight font-medium text-danger";
+export const payoutLabel: Record<PayoutStatus, [ChipTone, string]> = { paid: ["green", "Paid"], pending: ["yellow", "Pending"], failed: ["red", "Failed"], cancelled: ["grey", "Cancelled"] };
+
+function Tile({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="min-w-0 rounded-lg bg-panel p-4 lg:p-6"><p className="text-sm leading-none font-light">{label}</p><div className="mt-3 leading-tight font-medium break-words">{children}</div></div>;
+}
+const AccountTile = ({ account }: { account: BankAccount }) => <Tile label="Bank account">{maskAccount(account)}<span className="block">{account.name}</span></Tile>;
+
+/** Amount, then a check of the fee, then the request itself. */
+export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: { amount?: number; onClose: () => void; onView: (id: string) => void; onAddAccount: () => void }) {
+  const { work, now, slug } = useWork();
+  const dispatch = useAppDispatch();
+  const accounts = useAppSelector((state) => state.workspace.accounts);
+  const { available } = balance(work, now);
+  const [step, setStep] = useState<"amount" | "confirm" | "done">("amount");
+  const [text, setText] = useState(start ? String(Math.min(start, available)) : "");
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [error, setError] = useState("");
+  const [id, setId] = useState("");
+  const account = accounts.find((item) => item.id === accountId);
+  const amount = Number(text);
+  const fee = transferFee(amount);
+
+  if (!account) {
+    return (
+      <Modal title="Withdraw Funds" onClose={onClose}>
+        <p className="font-light">Add the bank account you want your money sent to first.</p>
+        <button type="button" className={`${wideBrand} mt-8`} onClick={onAddAccount}>Add Bank Account</button>
+      </Modal>
+    );
+  }
+
+  function check(event: FormEvent) {
+    event.preventDefault();
+    const problem = withdrawProblem(amount, available) ?? "";
+    setError(problem);
+    if (!problem) setStep("confirm");
+  }
+  function confirm() {
+    const next = nextPayoutId(work.payouts);
+    dispatch(workspaceActions.payoutRequested({ slug, payout: { id: next, amount, fee, account: account!, status: "pending", requestedAt: new Date().toISOString() } }));
+    setId(next);
+    setStep("done");
+  }
+  const arrival = <Tile label="Estimated arrival">{PAYOUT_HOURS} hours</Tile>;
+  const big = "flex items-baseline gap-3 border-b border-line pb-3 text-4xl leading-none font-light";
+
+  if (step === "done") {
+    return (
+      <Modal key="done" title="Withdrawal Requested" intro={`Your withdrawal of ${naira(amount)} has been submitted.`} onClose={onClose}>
+        <Image src="/events/logo-purple.svg" alt="" width={189} height={57} unoptimized className="mx-auto mb-8 size-24 object-cover object-left" />
+        <div className="grid grid-cols-2 gap-4"><AccountTile account={account} />{arrival}</div>
+        <div className="mt-4"><PreviewNote>Preview: no money moves until payouts are connected.</PreviewNote></div>
+        <div className="mt-8 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Close</button><button type="button" className={wideBrand} onClick={() => onView(id)}>View Payout</button></div>
+      </Modal>
+    );
+  }
+  if (step === "confirm") {
+    return (
+      <Modal key="confirm" title="Confirm Withdrawal" intro="You’re about to withdraw:" onClose={onClose}>
+        <p className="mb-3 leading-none">Amount</p>
+        <p className={big}><span className="text-[#7a7a7a]">₦</span>{amount.toLocaleString("en-NG")}</p>
+        <dl className="mt-6 grid grid-cols-2 gap-4">
+          <div><dt className="mb-2 leading-none">Processing fee</dt><dd className="flex h-14 items-center rounded border border-[#d8d8d8] px-4 text-lg font-light">{naira(fee)}</dd></div>
+          <div><dt className="mb-2 leading-none">You’ll receive</dt><dd className="flex h-14 items-center rounded border border-[#d8d8d8] px-4 text-lg font-medium">{naira(amount - fee)}</dd></div>
+        </dl>
+        <p className="mt-2 text-sm font-light text-[#5c5c5c]">The bank transfer fee, with stamp duty from ₦10,000 up.</p>
+        <div className="mt-6 grid grid-cols-2 gap-4"><AccountTile account={account} />{arrival}</div>
+        <div className="mt-8 grid grid-cols-[2fr_3fr] gap-4"><button type="button" className={wideSoft} onClick={() => setStep("amount")}>Go Back</button><button type="button" className={wideBrand} onClick={confirm} aria-label="Confirm Withdrawal">Confirm</button></div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal key="amount" title="Withdraw Funds" onClose={onClose}>
+      <form onSubmit={check}>
+        <div className="rounded-lg bg-green-tint p-4"><p className="leading-none text-[#0a7a3c]">Available to Withdraw</p><p className="mt-4 text-[2rem] leading-none font-semibold">{naira(available)}</p></div>
+        <label className="mt-8 block">
+          <span className="mb-3 flex items-center justify-between leading-none">Amount<button type="button" className="-my-2 cursor-pointer py-2 text-sm font-medium text-brand" onClick={() => setText(String(available))}>Withdraw all</button></span>
+          <span className={`${big} focus-within:border-brand`}><span aria-hidden className="text-[#7a7a7a]">₦</span><input inputMode="numeric" aria-label="Amount" autoComplete="off" value={grouped(text)} onChange={(event) => { setText(digits(event.target.value)); setError(""); }} placeholder="0" className="w-full min-w-0 bg-transparent outline-none placeholder:text-[#8c8c8c]" /></span>
+        </label>
+        {error && <p role="alert" className={`mt-3 ${errorText}`}>{error}</p>}
+        {accounts.length > 1 && (
+          <div className="mt-6"><Select label="Send to" value={accountId} onText={setAccountId}>{accounts.map((item) => <option key={item.id} value={item.id}>{maskAccount(item)}</option>)}</Select></div>
+        )}
+        <div className="mt-6 grid grid-cols-2 gap-4"><AccountTile account={account} />{arrival}</div>
+        <div className="mt-8 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Cancel</button><button type="submit" className={wideBrand}>Continue</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+/** One payout's details, or what went wrong with it. */
+export function PayoutModal({ payout, onClose, onRetry, onReview }: { payout: Payout; onClose: () => void; onRetry: () => void; onReview: () => void }) {
+  const { work, now } = useWork();
+  const status = payoutStatus(payout, now);
+  const [tone, label] = payoutLabel[status];
+
+  if (status === "failed") {
+    return (
+      <Modal title="Payout failed" intro={`Your ${naira(payout.amount)} payout could not be completed.`} onClose={onClose}>
+        <p className="rounded-lg bg-[#fdeceb] p-4 leading-tight text-[#b3261e]">{payout.reason}</p>
+        <div className="mt-4 grid grid-cols-2 gap-4"><AccountTile account={payout.account} /><Tile label="Requested">{formatEventDate(payout.requestedAt)}</Tile></div>
+        <p className="mt-4 text-sm font-light">The money is back in your available balance.</p>
+        <div className="mt-8 grid gap-3 lg:grid-cols-2 lg:gap-4"><button type="button" className={wideSoft} onClick={onReview}>Review Bank Account</button><button type="button" className={wideBrand} onClick={onRetry}>Try again</button></div>
+      </Modal>
+    );
+  }
+
+  const settled = payout.settledAt ?? new Date(new Date(payout.requestedAt).getTime() + PAYOUT_HOURS * 3_600_000).toISOString();
+  const rows: [string, string][] = [
+    ["Amount", naira(payout.amount)],
+    ["Processing fee", naira(payout.fee)],
+    [status === "paid" ? "You received" : "You receive", naira(payout.amount - payout.fee)],
+    ["Destination", maskAccount(payout.account)],
+    ["Requested", formatEventDate(payout.requestedAt)],
+  ];
+  if (status === "paid") rows.push(["Paid", formatEventDate(settled)]);
+  const steps = status === "cancelled"
+    ? [["Requested", formatEventDate(payout.requestedAt), true], ["Cancelled", formatEventDate(settled), true]] as const
+    : [["Requested", formatEventDate(payout.requestedAt), true], ["Processing", status === "paid" ? "Sent to the bank" : "Your bank usually receives it within a day", true], ["Paid", status === "paid" ? formatEventDate(settled) : `Expected ${formatEventDate(settled)}`, status === "paid"]] as const;
+
+  return (
+    <Modal title="Payout" onClose={onClose}>
+      <dl className="divide-y divide-line">
+        <div className="flex items-center justify-between py-4 first:pt-0"><dt className="font-light">Status</dt><dd><Chip tone={tone}>{label}</Chip></dd></div>
+        {rows.map(([name, value]) => <div key={name} className="flex justify-between gap-6 py-4"><dt className="font-light">{name}</dt><dd className="text-right">{value}</dd></div>)}
+      </dl>
+      <section className="mt-6 rounded-2xl bg-panel p-6">
+        <h3 className="text-2xl leading-none font-medium">Payout Timeline</h3>
+        <ol className="mt-6">
+          {steps.map(([name, detail, done]) => (
+            <li key={name} className={`relative pb-6 pl-7 last:pb-0 before:absolute before:top-0.5 before:left-0 before:size-3 before:rounded-full after:absolute after:top-4 after:bottom-0 after:left-[0.3125rem] after:w-px after:bg-[#c9c9c9] last:after:hidden ${done ? "before:bg-brand" : "before:bg-[#a0a0a0]"}`}>
+              <p className="leading-tight font-medium">{name}</p><p className="mt-1 text-sm leading-tight font-light">{detail}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+      {status === "paid" && (
+        <button type="button" className={`${wideBrand} mt-8`} onClick={() => printTable(`Convia payout receipt ${payout.id}`, [["Payout", payout.id], ["Event", work.event.title], ...rows, ["Account name", payout.account.name], ["Note", "Sample receipt. No money was moved."]])}>
+          <DocumentDownload size="1.25rem" /> Download Receipt
+        </button>
+      )}
+    </Modal>
+  );
+}
+
+/** Adds a bank account. Changing one also asks for a code, because that is how payouts get stolen. */
+export function BankModal({ account, onClose }: { account?: BankAccount; onClose: () => void }) {
+  const dispatch = useAppDispatch();
+  const accounts = useAppSelector((state) => state.workspace.accounts);
+  const user = useAppSelector((state) => state.organizer.user);
+  const [form, setForm] = useState({ number: "", bank: account?.bank ?? "", name: account?.name ?? "" });
+  const [step, setStep] = useState<"details" | "code">("details");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const change = (next: Partial<typeof form>) => setForm({ ...form, ...next });
+
+  function save() {
+    const last4 = form.number.slice(-4);
+    if (accounts.some((other) => other.id !== account?.id && other.bank === form.bank && other.last4 === last4)) {
+      setStep("details");
+      setError("You already added that account.");
+      return;
+    }
+    dispatch(workspaceActions.accountSaved({ id: account?.id ?? `bank-${Date.now().toString(36)}`, bank: form.bank, last4, name: form.name.trim() }));
+    toast.success(account ? "Bank account updated" : "Bank account added");
+    onClose();
+  }
+  function next(event: FormEvent) {
+    event.preventDefault();
+    const problem = !/^\d{10}$/.test(form.number) ? "A Nigerian account number has 10 digits." : !form.name.trim() ? "Add the name on the account." : "";
+    setError(problem);
+    if (problem) return;
+    if (account) setStep("code");
+    else save();
+  }
+  function verify(event: FormEvent) {
+    event.preventDefault();
+    if (/^\d{6}$/.test(code)) save();
+    else setError("The code has 6 digits.");
+  }
+  const buttons = <div className="mt-2 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Cancel</button><button type="submit" className={wideBrand}>Continue</button></div>;
+
+  if (step === "code") {
+    return (
+      <Modal key="code" title="Edit Bank Account" intro="For your security, verify it’s you before changing where your money goes." onClose={onClose}>
+        <form onSubmit={verify} className="flex flex-col gap-6">
+          <p className="font-light">We’d send a code to <strong className="font-medium break-words">{user?.email}</strong>.</p>
+          <PreviewNote>Preview: no email was sent. Type any 6 digits.</PreviewNote>
+          <Text label="Enter verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} placeholder="123456" onText={(text) => { setCode(text.replace(/\D/g, "")); setError(""); }} />
+          {error && <p role="alert" className={errorText}>{error}</p>}
+          {buttons}
+        </form>
+      </Modal>
+    );
+  }
+  return (
+    <Modal key="details" title={account ? "Edit Bank Account" : "Add Bank Account"} intro="Where your ticket money should be sent." onClose={onClose}>
+      <form onSubmit={next} className="flex flex-col gap-6">
+        <PreviewNote>Preview: don’t use a real account number. Only the last 4 digits are kept, in this browser tab.</PreviewNote>
+        <Text label="Account Number" inputMode="numeric" autoComplete="off" maxLength={10} value={form.number} placeholder={account ? `•••• •• ${account.last4}` : "0123456789"} onText={(text) => change({ number: text.replace(/\D/g, "") })} />
+        <Select label="Bank" value={form.bank} onText={(bank) => change({ bank })}>
+          <option value="" disabled>Select bank</option>
+          {banks.map((bank) => <option key={bank}>{bank}</option>)}
+        </Select>
+        <Text label="Account Name" autoComplete="off" value={form.name} maxLength={60} placeholder="Name on the account" onText={(name) => change({ name })} />
+        {error && <p role="alert" className={errorText}>{error}</p>}
+        {buttons}
+      </form>
+    </Modal>
+  );
+}
+
+const schedules: [PayoutSchedule, string, string][] = [
+  ["manual", "Manual", "Withdraw whenever funds are available."],
+  ["automatic", "Automatic", "Automatically transfer available funds."],
+];
+
+export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () => void; onEdit: (account: BankAccount) => void; onAdd: () => void }) {
+  const dispatch = useAppDispatch();
+  const { accounts, schedule } = useAppSelector((state) => state.workspace);
+  const name = useId();
+  const [choice, setChoice] = useState(schedule);
+
+  return (
+    <Modal title="Payout Settings" intro="Add, manage or remove accounts." onClose={onClose}>
+      <ul className="flex flex-col gap-3">
+        {accounts.map((account) => (
+          <li key={account.id} className="rounded-lg bg-panel p-4">
+            <div className="flex items-start justify-between gap-4">
+              <p className="leading-tight font-medium"><span className="mb-2 block text-sm font-light text-[#5c5c5c]">Bank account</span>{maskAccount(account)}<span className="block">{account.name}</span></p>
+              <button type="button" aria-label={`Remove ${maskAccount(account)}`} onClick={() => { dispatch(workspaceActions.accountRemoved(account.id)); toast.success("Bank account removed"); }} className="-m-2 cursor-pointer p-2 text-[#5c5c5c] hover:text-danger"><Trash size="1.25rem" /></button>
+            </div>
+            <button type="button" className={`${smallBrand} mt-3 ml-auto`} onClick={() => onEdit(account)}>Edit Bank Account</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className={`${wideSoft} mt-3`} onClick={onAdd}>Add Bank Account</button>
+      <fieldset className="mt-6 rounded-2xl bg-panel p-4">
+        <legend className="float-left mb-4 leading-none font-medium">Payout Schedule</legend>
+        <div className="clear-both flex flex-col gap-2">
+          {schedules.map(([id, label, detail]) => (
+            <label key={id} className="flex cursor-pointer gap-2 rounded-lg p-4 has-checked:bg-white">
+              <input type="radio" name={name} checked={choice === id} onChange={() => setChoice(id)} className="mt-px size-4 accent-brand" />
+              <span className="leading-tight font-medium">{label}<span className="mt-1 block text-sm font-light">{detail}</span></span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-8 grid grid-cols-2 gap-4">
+        <button type="button" className={wideSoft} onClick={onClose}>Cancel</button>
+        <button type="button" className={wideBrand} onClick={() => { dispatch(workspaceActions.scheduleSet(choice)); toast.success("Payout settings saved"); onClose(); }}>Save</button>
+      </div>
+    </Modal>
+  );
+}

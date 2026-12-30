@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown2, Calendar, Clock } from "iconsax-reactjs";
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 /* Form controls on white: creating an event and the workspace pop-ups. */
 
@@ -50,7 +50,7 @@ export function Select({ label, onText, children, ...select }: Omit<SelectHTMLAt
 }
 
 /** A native date or time box, with the design's icon in place of the browser's. */
-export function When({ label, type, value, onText, min }: { label: string; type: "date" | "time"; value: string; onText: (text: string) => void; min?: string }) {
+export function When({ label, type, value, onText, min, required = true }: { label: string; type: "date" | "time"; value: string; onText: (text: string) => void; min?: string; required?: boolean }) {
   const Icon = type === "date" ? Calendar : Clock;
   return (
     <span className={`${box} relative pl-4`}>
@@ -58,7 +58,7 @@ export function When({ label, type, value, onText, min }: { label: string; type:
       <input
         type={type}
         aria-label={label}
-        required
+        required={required}
         value={value}
         min={min}
         onChange={(e) => onText(e.target.value)}
@@ -68,8 +68,16 @@ export function When({ label, type, value, onText, min }: { label: string; type:
   );
 }
 
+export function TextArea({ label, value, onText, ...input }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange"> & { label: string; onText: (text: string) => void }) {
+  return (
+    <Labelled label={label}>
+      {(id) => <textarea id={id} required maxLength={3000} {...input} value={value} onChange={(e) => onText(e.target.value)} className="h-44 w-full resize-y rounded border border-[#d8d8d8] bg-white p-4 text-lg leading-snug font-light placeholder:text-[#767676] focus:border-brand focus:outline-none" />}
+    </Labelled>
+  );
+}
+
 /** A small on/off switch with its label beside it. */
-export function Toggle({ label, checked, onChange, tone = "peer-checked:bg-brand" }: { label: string; checked: boolean; onChange: (checked: boolean) => void; tone?: string }) {
+export function Toggle({ label, checked, onChange, tone = "peer-checked:bg-brand" }: { label: ReactNode; checked: boolean; onChange: (checked: boolean) => void; tone?: string }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 text-sm leading-none">
       {label}

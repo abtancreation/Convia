@@ -1,4 +1,5 @@
 import type { ConviaEvent, EventDraft } from "../types";
+import { formatCardTime } from "./dates";
 
 export const emptyDraft: EventDraft = {
   name: "",
@@ -70,13 +71,19 @@ export const slugify = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || "event";
 
+/** The city named in an address, or its last part when we don't know the city. */
+export function cityOf(place: string, cities: string[]): string {
+  const text = place.toLowerCase();
+  const known = cities.find((city) => text.includes(city.toLowerCase()) || text.includes(city.toLowerCase().replace("-", " ")));
+  return known ?? place.split(",").at(-1)!.trim();
+}
+
 /** Turns a finished draft into an event. */
 export function draftToEvent(draft: EventDraft, organizer: string, cities: string[], taken: string[] = []): ConviaEvent {
   const startsAt = `${draft.startDate}T${draft.startTime}:00${draft.timeZone}`;
+  const endsAt = `${draft.endDate}T${draft.endTime}:00${draft.timeZone}`;
   const online = draft.format === "Virtual";
   const place = `${draft.venue.trim()}, ${draft.address.trim()}`;
-  const known = cities.find((city) => place.toLowerCase().includes(city.toLowerCase().replace("-", " ")) || place.toLowerCase().includes(city.toLowerCase()));
-  const address = draft.address.split(",");
   const name = slugify(draft.name);
   let slug = name;
   for (let copy = 2; taken.includes(slug); copy += 1) slug = `${name}-${copy}`;
@@ -86,9 +93,14 @@ export function draftToEvent(draft: EventDraft, organizer: string, cities: strin
     subtitle: "",
     description: draft.description.trim(),
     venue: online ? "Online" : place,
-    city: online ? "Online" : (known ?? address[address.length - 1].trim()),
+    city: online ? "Online" : cityOf(place, cities),
     categories: [draft.category],
     startsAt,
+    endsAt,
+    endLabel: formatCardTime(endsAt),
+    format: draft.format,
+    link: draft.format === "In-person" ? undefined : draft.link.trim(),
+    visibility: draft.visibility,
     salesEndAt: startsAt,
     tiers: [
       {

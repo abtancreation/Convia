@@ -40,7 +40,7 @@ Sample events for each checkout state: `/events/detty-december-fest`, `/events/c
 "Proceed to Payment" opens a test window where you choose whether the payment goes through, waits or fails.
 "Create an Event" starts at `/create`; drafts, sign-in and published events are samples kept in the browser tab too.
 The organizer workspace is at `/workspace` and the door scanner at `/scan/[event]?at=[entry point]`. Its sample data is in `src/data/workspace.ts`,
-and every total is counted from the guest list in `src/lib/workspace.ts`. Paid sample orders join that list, so you can buy a ticket and scan it.
+and every total is counted from the guest list in `src/lib/workspace.ts`. Analytics are worked out in `src/lib/analytics.ts` and balances, fees and withdrawals in `src/lib/payouts.ts`. Paid sample orders join that list, so you can buy a ticket and scan it.
 Orders live in the browser tab until the backend is connected; `src/services/orderService.ts` is the file to replace.
 
 ## Built so far

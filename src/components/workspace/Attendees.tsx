@@ -13,7 +13,7 @@ const select = "h-10 min-w-0 cursor-pointer rounded-full bg-white px-4 text-sm l
 const count = (value: number) => value.toLocaleString("en-NG");
 
 export function Attendees() {
-  const { work, now, summary } = useWork();
+  const { work, now, summary, base } = useWork();
   const [filters, setFilters] = useState<GuestFilters>(noGuestFilters);
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<string[]>([]);
@@ -33,7 +33,7 @@ export function Attendees() {
 
   return (
     <>
-      <PageHeader title="Attendees">
+      <PageHeader title="Attendees" back={{ href: `${base}/more`, label: "Back to More" }}>
         <EventLink work={work} />
         {summary.sold > 0 && <button type="button" className={smallBrand} onClick={() => setOpen("export")}>Export{picked.length > 0 && ` (${picked.length} selected)`}</button>}
       </PageHeader>

@@ -11,7 +11,7 @@ import { Breakdown } from "./Breakdown";
 import { DiscountModal, TicketModal } from "./TicketModals";
 import { barTones, card, cardTitle, Chip, type ChipTone, Empty, EventLink, Metrics, PageHeader, smallBrand, smallWhite, Table, viewLink, wideBrand } from "./ui";
 
-const ticketTone: Record<TicketStatus, ChipTone> = { Active: "green", "Sold out": "purple", Scheduled: "yellow", "Sales ended": "red", Inactive: "grey" };
+export const ticketTone: Record<TicketStatus, ChipTone> = { Active: "green", "Sold out": "purple", Scheduled: "yellow", "Sales ended": "red", Paused: "yellow", Inactive: "grey" };
 const discountTone: Record<DiscountStatus, ChipTone> = { Active: "green", "Used up": "purple", Scheduled: "yellow", Ended: "red" };
 const count = (value: number) => value.toLocaleString("en-NG");
 

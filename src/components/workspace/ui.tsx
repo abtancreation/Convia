@@ -2,6 +2,7 @@
 
 import { Add, ArrowLeft2, ArrowRight2, Copy, Link21 } from "iconsax-reactjs";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { WorkspaceEvent } from "@/types";
@@ -16,6 +17,17 @@ const lettering = {
   "Discount Code": ["discount", 192, 22],
   Export: ["export", 91, 27],
   "Create Entry Point": ["entry-point", 248, 28],
+  Analytics: ["analytics", 120, 28],
+  Payouts: ["payouts", 104, 28],
+  Settings: ["settings", 110, 28],
+  "Withdraw Funds": ["withdraw", 219, 22],
+  "Confirm Withdrawal": ["confirm-withdrawal", 264, 22],
+  "Withdrawal Requested": ["withdrawal-requested", 301, 27],
+  "Payout Settings": ["payout-settings", 211, 28],
+  "Payout failed": ["payout-failed", 169, 28],
+  "Add Bank Account": ["add-bank", 250, 22],
+  "Edit Bank Account": ["edit-bank", 246, 22],
+  Payout: ["payout", 91, 28],
 } as const;
 
 export function Title({ children }: { children: string }) {
@@ -39,13 +51,16 @@ export const wideSoft = `${wide} bg-brand-50 text-brand hover:bg-brand-200`;
 export const card = "rounded-2xl bg-white p-6";
 export const cardTitle = "text-2xl leading-none font-medium";
 
-/** A page's title with its actions opposite, or underneath on phones. */
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+/** A page's title with its actions opposite, or underneath on phones. `back` is only for phones. */
+export function PageHeader({ title, back, children }: { title: string; back?: { href: string; label: string }; children?: ReactNode }) {
   return (
+    <>
+    {back && <Link href={back.href} className="mb-4 flex w-fit items-center gap-1 text-base font-medium hover:underline lg:hidden"><ArrowLeft2 size="1rem" /> {back.label}</Link>}
     <header className="flex flex-col gap-4 lg:h-10 lg:flex-row lg:items-center lg:justify-between">
       <h1><Title>{title}</Title></h1>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
+    </>
   );
 }
 
@@ -53,7 +68,7 @@ export function copyText(text: string, done: string) {
   navigator.clipboard.writeText(text).then(() => toast.success(done), () => toast.error("We couldn’t copy that. Press and hold the link instead."));
 }
 
-export const publicPath = (work: WorkspaceEvent) => (work.own ? `/preview/${work.event.slug}` : `/events/${work.event.slug}`);
+export const previewPath = (work: WorkspaceEvent) => `/preview/${work.event.slug}`;
 
 export function copyEventLink(work: WorkspaceEvent) {
   copyText(`${location.origin}/events/${work.event.slug}`, work.own ? "Copied. This link will work once publishing is connected." : "Event link copied");

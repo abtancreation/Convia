@@ -114,6 +114,7 @@ function Door({ work }: { work: WorkspaceEvent }) {
 
           <div aria-live="assertive" className="mt-5 empty:hidden">
             {result?.kind === "invalid" && <><p className={`${main} cursor-default bg-[#d40000] text-white`}>Invalid Ticket</p><button type="button" onClick={reset} className={`${soft} mt-3 w-full`}>Scan Again</button></>}
+            {result?.kind === "cancelled" && <p className={`${main} cursor-default bg-[#fdeceb] text-[#b3261e]`}>This event was cancelled</p>}
             {result?.kind === "closed" && (
               <div className="rounded-2xl bg-panel p-4 text-center">
                 <p className="font-semibold">{entry.name} is {result.status}</p>

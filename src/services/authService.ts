@@ -16,6 +16,11 @@ export async function logIn(email: string): Promise<User> {
   return user;
 }
 
+export async function saveProfile(user: User): Promise<User> {
+  if (!write(USER, user)) throw new Error("We couldn’t save that. Try a smaller photo.");
+  return user;
+}
+
 export async function logOut(): Promise<void> {
   write(USER, null);
 }

@@ -74,7 +74,7 @@ export function EntryCard({ entry, alone = false, onDeleted }: Props) {
         <Bar part={here.length} whole={summary.checkedIn} tone={look.bar} />
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <button type="button" onClick={() => (status === "active" ? setOpen("close") : set("active"))} className={`h-14 cursor-pointer rounded-full px-2 text-base font-medium transition ${look.main}`}>{look.action}</button>
+        <button type="button" disabled={Boolean(work.cancelled)} onClick={() => (status === "active" ? setOpen("close") : set("active"))} className={`h-14 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 rounded-full px-2 text-base font-medium transition ${look.main}`}>{look.action}</button>
         <button type="button" onClick={() => copyScanLink(slug, entry)} className={`flex h-14 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-base font-medium transition hover:brightness-95 ${look.soft}`}><Link21 size="1.5rem" /> Copy Link</button>
       </div>
       {open === "edit" && <EntryModal entry={entry} onClose={() => setOpen(null)} />}

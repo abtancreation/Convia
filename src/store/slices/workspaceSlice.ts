@@ -1,10 +1,10 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Discount, EntryPoint, EntryStatus, Guest, TicketType, WorkspaceEvent } from "@/types";
+import type { BankAccount, ConviaEvent, Discount, EntryPoint, EntryStatus, Guest, Payout, PayoutSchedule, TicketType, Workspace, WorkspaceEvent } from "@/types";
 
-type WorkspaceState = { ready: boolean; events: WorkspaceEvent[] };
+type WorkspaceState = Workspace & { ready: boolean };
 type For<T> = PayloadAction<{ slug: string } & T>;
 
-const initialState: WorkspaceState = { ready: false, events: [] };
+const initialState: WorkspaceState = { ready: false, events: [], accounts: [], schedule: "manual" };
 const find = (state: WorkspaceState, slug: string) => state.events.find((work) => work.event.slug === slug);
 
 /** Replaces the item with the same id, or adds it at the end. */
@@ -23,7 +23,7 @@ const workspaceSlice = createSlice({
   name: "workspace",
   initialState,
   reducers: {
-    loaded: (_, action: PayloadAction<WorkspaceEvent[]>) => ({ ready: true, events: action.payload }),
+    loaded: (_, action: PayloadAction<Workspace>) => ({ ready: true, ...action.payload }),
     eventAdded(state, action: PayloadAction<WorkspaceEvent>) {
       state.events.unshift(action.payload);
     },
@@ -59,6 +59,58 @@ const workspaceSlice = createSlice({
     checkInUndone(state, { payload }: For<{ guestId: string }>) {
       const guest = find(state, payload.slug)?.guests.find((item) => item.id === payload.guestId);
       if (guest) delete guest.checkedIn;
+    },
+    payoutRequested(state, { payload }: For<{ payout: Payout }>) {
+      find(state, payload.slug)?.payouts.unshift(payload.payout);
+    },
+    payoutCancelled(state, { payload }: For<{ payoutId: string; at: string }>) {
+      const payout = find(state, payload.slug)?.payouts.find((item) => item.id === payload.payoutId);
+      if (payout?.status === "pending") Object.assign(payout, { status: "cancelled", settledAt: payload.at });
+    },
+    accountSaved(state, { payload }: PayloadAction<BankAccount>) {
+      put(state.accounts, payload);
+    },
+    accountRemoved(state, { payload }: PayloadAction<string>) {
+      state.accounts = state.accounts.filter((account) => account.id !== payload);
+    },
+    scheduleSet(state, { payload }: PayloadAction<PayoutSchedule>) {
+      state.schedule = payload;
+    },
+    eventUpdated(state, { payload }: For<{ event: Partial<ConviaEvent>; at: string }>) {
+      const work = find(state, payload.slug);
+      if (!work) return;
+      const before = new Date(work.event.startsAt).getTime();
+      const salesFollowStart = work.event.salesEndAt === work.event.startsAt;
+      Object.assign(work.event, payload.event);
+      const start = work.event.startsAt;
+      // Tickets can't stay on sale after the event has started.
+      for (const ticket of work.tickets) {
+        const ends = new Date(ticket.endsAt).getTime();
+        if (ends > new Date(start).getTime() || (salesFollowStart && ends === before)) ticket.endsAt = start;
+      }
+      if (salesFollowStart || new Date(work.event.salesEndAt) > new Date(start)) work.event.salesEndAt = start;
+      note(work, "Event details updated", "", payload.at);
+    },
+    salesSet(state, { payload }: For<{ paused: boolean; startsAt: string; endsAt: string; at: string }>) {
+      const work = find(state, payload.slug);
+      if (!work) return;
+      if (work.salesPaused !== payload.paused) note(work, payload.paused ? "Ticket sales paused" : "Ticket sales resumed", "", payload.at);
+      work.salesPaused = payload.paused;
+      work.event.salesEndAt = payload.endsAt;
+      for (const ticket of work.tickets) Object.assign(ticket, { startsAt: payload.startsAt, endsAt: payload.endsAt });
+    },
+    mutedSet(state, { payload }: For<{ muted: string[] }>) {
+      const work = find(state, payload.slug);
+      if (work) work.muted = payload.muted;
+    },
+    eventCancelled(state, { payload }: For<{ reason: string; at: string }>) {
+      const work = find(state, payload.slug);
+      if (!work || work.cancelled) return;
+      work.cancelled = { reason: payload.reason, at: payload.at };
+      for (const entry of work.entries) entry.status = "closed";
+      // Money that hasn't left yet is needed for refunds.
+      for (const payout of work.payouts) if (payout.status === "pending") Object.assign(payout, { status: "cancelled", settledAt: payload.at });
+      note(work, "Event cancelled", payload.reason, payload.at);
     },
     guestsAdded(state, { payload }: For<{ guests: Guest[] }>) {
       const work = find(state, payload.slug);

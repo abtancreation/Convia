@@ -22,15 +22,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
     store.dispatch(organizerActions.loaded({ user: currentUser(), draft: loadDraft(), published: loadPublished() }));
     store.dispatch(workspaceActions.loaded(loadWorkspace()));
     let saved = store.getState().organizer.draft;
-    let savedEvents = store.getState().workspace.events;
+    let savedWorkspace = store.getState().workspace;
     let timer = 0;
     const save = () => {
       const { draft } = store.getState().organizer;
-      const { events } = store.getState().workspace;
+      const { workspace } = store.getState();
       if (draft !== saved) saveDraft(draft);
-      if (events !== savedEvents) saveWorkspace(events);
+      if (workspace !== savedWorkspace) saveWorkspace({ events: workspace.events, accounts: workspace.accounts, schedule: workspace.schedule });
       saved = draft;
-      savedEvents = events;
+      savedWorkspace = workspace;
     };
     const stop = store.subscribe(() => {
       clearTimeout(timer);

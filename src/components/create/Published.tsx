@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PreviewNote } from "@/components/PreviewNote";
 import { EventDetails } from "@/components/ticketing/EventDetails";
 import { useAppSelector } from "@/hooks/store";
+import { formatLongDate } from "@/lib/dates";
 
 const pill = "flex h-12 shrink-0 items-center justify-center rounded-full px-6 text-base font-medium transition";
 
@@ -47,8 +48,19 @@ export function EventPreview({ slug }: { slug: string }) {
   const { ready, events } = useAppSelector((state) => state.workspace);
   const work = events.find((item) => item.event.slug === slug);
   if (!work) return <Missing ready={ready} />;
+  if (work.cancelled) {
+    return (
+      <div className="mx-auto flex max-w-[33rem] flex-col items-center py-24 text-center">
+        <h1 className="text-4xl leading-tight font-bold">This event was cancelled</h1>
+        <p className="mt-4 text-lg font-light">{work.event.title} will no longer hold on {formatLongDate(work.event.startsAt)}. {work.cancelled.reason}</p>
+        <p className="mt-3 font-light">If you bought a ticket, your refund goes back to the card or account you paid with.</p>
+        <Link href="/events" className={`${pill} mt-8 w-full bg-white text-black`}>Browse other events</Link>
+        <Link href="/find-ticket" className="mt-6 font-medium hover:underline">Find my ticket</Link>
+      </div>
+    );
+  }
   const tiers = work.tickets
-    .filter((ticket) => ticket.active)
+    .filter((ticket) => ticket.active && !work.salesPaused)
     .map((ticket) => ({ id: ticket.id, name: ticket.name, price: ticket.price, remaining: ticket.total - work.guests.filter((guest) => guest.ticketId === ticket.id).length }));
   return <EventDetails event={{ ...work.event, tiers }} back={{ href: `/workspace/${slug}`, label: "Workspace" }} preview />;
 }

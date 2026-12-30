@@ -1,12 +1,10 @@
-const MAX_WIDTH = 1600;
-
 /** Shrinks a chosen picture in the browser, so it is quick to keep and to upload later. */
-export async function readCover(file: File): Promise<string> {
+export async function readCover(file: File, longest = 1600): Promise<string> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Choose a JPG or PNG picture.");
   const picture = await createImageBitmap(file).catch(() => {
     throw new Error("We couldn’t open that picture. Try another one.");
   });
-  const scale = Math.min(1, MAX_WIDTH / Math.max(picture.width, picture.height));
+  const scale = Math.min(1, longest / Math.max(picture.width, picture.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(picture.width * scale);
   canvas.height = Math.round(picture.height * scale);

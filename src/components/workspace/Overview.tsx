@@ -11,7 +11,7 @@ import { formatAgo, formatCardDate, formatCardTime } from "@/lib/dates";
 import { formatCompactNaira, formatNaira } from "@/lib/money";
 import { listActivity, listNotices, listOrders, percent } from "@/lib/workspace";
 import { Breakdown } from "./Breakdown";
-import { card, cardTitle, EventLink, Metrics, PageHeader, publicPath, small, smallBlack, smallWhite, Table } from "./ui";
+import { card, cardTitle, EventLink, Metrics, PageHeader, previewPath, small, smallBlack, smallWhite, Table } from "./ui";
 
 const soon = (what: string) => toast.info(`${what} isn’t connected yet.`);
 
@@ -31,8 +31,8 @@ export function Overview() {
       <PageHeader title="Overview">
         <EventLink work={work} />
         <Link href={`${base}/settings`} className={smallWhite}><Edit2 size="1rem" /> Edit Event</Link>
-        <Link href={publicPath(work)} className={smallWhite}><Eye size="1rem" /> Preview</Link>
-        <span className={`${small} cursor-default bg-green text-black`}><Send2 size="1rem" /> Published</span>
+        <Link href={previewPath(work)} className={smallWhite}><Eye size="1rem" /> Preview</Link>
+        {work.cancelled ? <span className={`${small} cursor-default bg-[#fdeceb] text-[#b3261e]`}>Cancelled</span> : <span className={`${small} cursor-default bg-green text-black`}><Send2 size="1rem" /> Published</span>}
       </PageHeader>
 
       <div className="mt-8 grid gap-4 lg:mt-4 lg:grid-cols-[43.625rem_minmax(0,1fr)] lg:gap-6">
@@ -72,7 +72,7 @@ export function Overview() {
               <button type="button" onClick={() => soon("Adding hosts")} className={smallBlack}><Add size="1rem" /> Add Hosts</button>
             </div>
             <div className="mt-4 flex items-center gap-3">
-              <Image src="/events/avatar-a.webp" alt="" width={160} height={160} className="size-10 rounded-full" />
+              <Image src={user?.photo ?? "/events/avatar-a.webp"} alt="" width={160} height={160} unoptimized={Boolean(user?.photo)} className="size-10 rounded-full object-cover" />
               <p className="min-w-0 flex-1 text-sm leading-tight"><strong className="block truncate font-medium">{user?.name}</strong><span className="block truncate font-light">{user?.email}</span></p>
               <span className="rounded-full bg-[#ff93f0] px-3 py-1.5 text-xs leading-none">Creator</span>
             </div>
@@ -84,7 +84,7 @@ export function Overview() {
             className="lg:[&>div]:min-h-[9.375rem]"
             items={[
               { label: "Tickets Sold", value: summary.sold.toLocaleString("en-NG"), hint: trend, tone: "cream" },
-              { label: "Revenue", value: formatCompactNaira(summary.revenue), hint: "Before fees", tone: "green" },
+              { label: "Revenue", value: formatCompactNaira(summary.revenue), hint: work.cancelled ? "To be refunded" : "Before fees", tone: "green" },
               { label: "Checked In", value: summary.checkedIn.toLocaleString("en-NG"), hint: `${percent(summary.checkedIn, summary.sold)} of attendees`, tone: "lime" },
               { label: "Capacity", value: summary.capacity.toLocaleString("en-NG"), hint: `${percent(summary.sold, summary.capacity)} filled`, tone: "orange" },
             ]}

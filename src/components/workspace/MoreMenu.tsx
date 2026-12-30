@@ -5,18 +5,19 @@ import Link from "next/link";
 import { useAppDispatch } from "@/hooks/store";
 import { useWork } from "@/hooks/useWork";
 import { formatCardDate } from "@/lib/dates";
+import { balance } from "@/lib/payouts";
 import { logOut } from "@/services/authService";
 import { organizerActions } from "@/store/slices/organizerSlice";
 import { wide, wideBrand } from "./ui";
 
 /** The phone's fourth tab: everything that doesn't fit in the tab bar. */
 export function MoreMenu() {
-  const { work, summary, base } = useWork();
+  const { work, now, summary, base } = useWork();
   const dispatch = useAppDispatch();
   const links = [
     { href: `${base}/attendees`, label: "Attendees", detail: `${summary.sold.toLocaleString("en-NG")} people · ${summary.checkedIn.toLocaleString("en-NG")} checked in`, Icon: Profile2User },
     { href: `${base}/analytics`, label: "Analytics", detail: "Sales, audience and sources", Icon: StatusUp },
-    { href: `${base}/payouts`, label: "Payouts", detail: "Withdraw your ticket sales", Icon: Money },
+    { href: `${base}/payouts`, label: "Payouts", detail: `₦${balance(work, now).available.toLocaleString("en-NG")} available`, Icon: Money },
     { href: `${base}/settings`, label: "Settings", detail: "Event, tickets and notifications", Icon: Setting2 },
   ];
 
@@ -31,7 +32,7 @@ export function MoreMenu() {
       <h1 className="text-[1.75rem] leading-none font-medium">More</h1>
       <div className="mt-6 rounded-2xl bg-white p-4">
         <p className="leading-tight font-semibold">{work.event.title}</p>
-        <p className="mt-1.5 text-sm text-[#5c5c5c]">{formatCardDate(work.event.startsAt)} · Published</p>
+        <p className="mt-1.5 text-sm text-[#5c5c5c]">{formatCardDate(work.event.startsAt)} · {work.cancelled ? "Cancelled" : "Published"}</p>
       </div>
       <ul className="mt-4 rounded-2xl bg-white p-2">
         {links.map(({ href, label, detail, Icon }) => (
