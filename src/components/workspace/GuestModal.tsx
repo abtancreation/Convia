@@ -27,7 +27,7 @@ export function GuestModal({ guestId, onClose }: { guestId: string; onClose: () 
     else toast.success(inside ? `${name} checked in` : `${name} is no longer checked in`);
   }
   const rows = [
-    ["Email", guest.email],
+    ...(guest.email ? [["Email", guest.email]] : []),
     ["Ticket", work.tickets.find((ticket) => ticket.id === guest.ticketId)?.name ?? "—"],
     ["Ticket ID", guest.id],
     ["Order", `#${guest.order}`],

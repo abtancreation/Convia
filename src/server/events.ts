@@ -1,8 +1,9 @@
 import { z } from "zod";
+import type { Role } from "../lib/access";
 import { cities } from "../lib/cities";
 import { TERMS_VERSION } from "../lib/terms";
 import { createSteps, draftToEvent, stepError } from "../lib/eventDraft";
-import type { CardTheme, ConviaEvent, EventChanges, EventDraft, EventWork, Guest, Registration, WorkspaceEvent } from "../types";
+import type { CardTheme, ConviaEvent, EventChanges, EventDraft, EventWork, Guest, PayoutSchedule, Registration, WorkspaceEvent } from "../types";
 import { many, one, tx, type Db, type Runner } from "./db";
 import { imageUrl, saveImage } from "./images";
 import { limit } from "./limits";
@@ -34,6 +35,9 @@ export type Details = Pick<ConviaEvent, "subtitle" | "description" | "venue" | "
 /** Answers are kept by question, so each one can only be asked once. */
 export const tidyQuestions = (questions: string[]) => [...new Set(questions.map((question) => question.trim()).filter(Boolean))];
 
+/** Pages that share an address with events in the workspace. */
+const reserved = ["team", "profile"];
+
 const themes: CardTheme[] = ["yellow", "orange", "pink", "lime", "purple"];
 const themeFor = (slug: string) => themes[[...slug].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % themes.length];
 
@@ -47,14 +51,14 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
     if (problem) throw new Problem(problem);
   }
   await limit(db, `publish:${user.id}`, 30, 60);
-  const org = await one<{ organization_id: string }>(db, "select organization_id from members where user_id = $1 and role in ('owner', 'admin', 'manager') order by role = 'owner' desc limit 1", [user.id]);
+  const org = await one<{ organization_id: string }>(db, "select organization_id from members where user_id = $1 and event_ids is null and role in ('owner', 'admin', 'manager') order by role = 'owner' desc limit 1", [user.id]);
   if (!org) throw new Problem("You can’t publish events for this organizer.", 403);
 
   const coverId = draft.cover ? await saveImage(db, user.id, draft.cover) : undefined;
   for (let attempt = 0; attempt < 5; attempt++) {
     const base = draftToEvent(draft, user.name, cities);
     const taken = await many<{ slug: string }>(db, "select slug from events where slug = $1 or slug like $1 || '-%'", [base.slug]);
-    const event = draftToEvent(draft, user.name, cities, taken.map((row) => row.slug));
+    const event = draftToEvent(draft, user.name, cities, [...reserved, ...taken.map((row) => row.slug)]);
     const details: Details = {
       subtitle: "", description: event.description, venue: event.venue, city: event.city, categories: event.categories, endLabel: event.endLabel,
       format: event.format, link: event.link, theme: themeFor(event.slug), coverId,
@@ -75,12 +79,12 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
 }
 
 type EventRow = {
-  id: string; slug: string; title: string; details: Details; starts_at: Date; ends_at: Date; status: string; visibility: "public" | "private"; sales_paused: boolean;
+  id: string; organization_id: string; payout_schedule: PayoutSchedule; slug: string; title: string; details: Details; starts_at: Date; ends_at: Date; status: string; visibility: "public" | "private"; sales_paused: boolean;
   cancelled_at: Date | null; cancel_reason: string | null; organizer: string; photo_id: string | null; registered: number;
   types: { id: string; name: string; description: string; price: number; total: number; held: number; sold: number; sales_start: string; sales_end: string; active: boolean; per_person: number | null }[];
 };
 
-const select = `select e.*, o.name as organizer,
+const select = `select e.*, o.name as organizer, o.payout_schedule,
     (select u.photo_id from members m join users u on u.id = m.user_id where m.organization_id = o.id and m.role = 'owner' limit 1) as photo_id,
     (select coalesce(sum(sold), 0)::int from ticket_types where event_id = e.id) as registered,
     (select coalesce(json_agg(t order by t.price, t.name), '[]') from ticket_types t where t.event_id = e.id) as types
@@ -158,25 +162,43 @@ async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
     })),
     // Rounded down, so nobody is offered money that isn't there.
     money: of(money, row.id).map((m) => ({ available: Math.floor(m.available / 100), later: Math.floor(m.later / 100), debt: Math.ceil(m.debt / 100) }))[0],
+    team: row.organization_id, schedule: row.payout_schedule,
     views: {}, muted: [], salesPaused: row.sales_paused, at: clock!.now.toISOString(),
     // Always present, so a change also clears what it should.
     cancelled: row.cancelled_at ? { reason: row.cancel_reason ?? "", at: row.cancelled_at.toISOString() } : undefined,
   }));
 }
 
-/** All of a person's events with their guests and doors, in the shape the workspace uses. */
+/** Takes out what a role has no business seeing. What isn't sent can't leak. */
+function forRole(role: Role, work: EventWork, guests: Guest[]): { work: EventWork; guests: Guest[] } {
+  if (role === "owner" || role === "admin") return { work: { ...work, role }, guests };
+  const hidden = role === "manager" ? {} : { activity: [], ...(role === "door" && { discounts: [] }) };
+  const money = role === "finance" ? {} : { payouts: [], money: undefined, schedule: undefined };
+  return {
+    work: { ...work, ...hidden, ...money, role },
+    guests: role === "manager" ? guests : guests.map(({ id, order, name, ticketId, registeredAt, paid, checkedIn }) => ({ id, order, name, email: "", ticketId, registeredAt, paid: role === "door" ? 0 : paid, ...(checkedIn && { checkedIn }) })),
+  };
+}
+
+/** All events a person can open, with their guests and doors, in the shape the workspace uses. */
 export async function loadWorkspace(db: Db, userId: string): Promise<WorkspaceEvent[]> {
-  const rows = await many<EventRow>(db, `${select} where e.organization_id in (select organization_id from members where user_id = $1) order by e.created_at desc limit 100`, [userId]);
+  const access = await many<{ id: string; role: Role }>(
+    db, "select e.id, m.role from events e join members m on m.organization_id = e.organization_id and m.user_id = $1 and (m.event_ids is null or e.id = any(m.event_ids)) order by e.created_at desc limit 200", [userId]);
+  const roles = new Map(access.map((row) => [row.id, row.role]));
+  const rows = await many<EventRow>(db, `${select} where e.id = any($1) order by e.created_at desc`, [[...roles.keys()]]);
   // The events first: their time is where the next look for changes starts, so nothing in between is missed.
   const events = await describe(db, rows);
   const guests = await many<GuestRow>(db, `${guestSql} where t.event_id = any($1) order by t.created_at desc, t.id`, [rows.map((row) => row.id)]);
   const lists = new Map<string, Guest[]>(rows.map((row) => [row.id, []]));
   for (const guest of guests) lists.get(guest.event_id)!.push(toGuest(guest));
-  return events.map((work, i) => ({ ...work, guests: lists.get(rows[i].id)! }));
+  return events.map((event, i) => {
+    const seen = forRole(roles.get(rows[i].id)!, event, lists.get(rows[i].id)!);
+    return { ...seen.work, guests: seen.guests };
+  });
 }
 
 /** One event as it is now, with only the guests who joined, came in or went out since `since`. */
-export async function eventChanges(db: Db, eventId: string, since?: string): Promise<EventChanges> {
+export async function eventChanges(db: Db, eventId: string, since?: string, role: Role = "owner"): Promise<EventChanges> {
   const from = "coalesce($2::timestamptz, now()) - interval '20 seconds'";
   const [work] = await describe(db, await many<EventRow>(db, `${select} where e.id = $1`, [eventId]));
   const [guests, out] = await Promise.all([
@@ -188,5 +210,5 @@ export async function eventChanges(db: Db, eventId: string, since?: string): Pro
     many<{ ticket_id: string }>(
       db, `select ticket_id from undone_admissions u where event_id = $1 and at > ${from} and not exists (select 1 from admissions a where a.ticket_id = u.ticket_id)`, [eventId, since ?? null]),
   ]);
-  return { work, guests: guests.map(toGuest), out: out.map((row) => row.ticket_id) };
+  return { ...forRole(role, work, guests.map(toGuest)), out: out.map((row) => row.ticket_id) };
 }

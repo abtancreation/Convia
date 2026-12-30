@@ -2,10 +2,11 @@
 
 import { Element3, Money, Profile2User, ScanBarcode, Setting2, StatusUp, Ticket, type Icon } from "iconsax-reactjs";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 import { useAppSelector } from "@/hooks/store";
 import { useLiveEvent } from "@/hooks/useLiveEvent";
+import { sectionsFor } from "@/lib/access";
 import { WorkContext } from "@/hooks/useWork";
 
 export const sections: { id: string; label: string; Icon: Icon }[] = [
@@ -31,6 +32,15 @@ export function EventFrame({ children }: { children: ReactNode }) {
   const current = usePathname().split("/")[3] ?? "";
   const work = useAppSelector((state) => state.workspace.events.find((item) => item.event.slug === slug));
   useLiveEvent(work);
+  const router = useRouter();
+  const allowed = sectionsFor[work?.role ?? "owner"];
+  const mine = sections.filter((section) => allowed.includes(section.id));
+  // People with only a couple of pages get all of them in the tab bar, so they don't need More.
+  const few = mine.length < phoneTabs.length;
+  const blocked = Boolean(work) && !allowed.includes(current) && (few || current !== "more");
+  useEffect(() => {
+    if (blocked) router.replace(`/workspace/${slug}${allowed[0] && `/${allowed[0]}`}`);
+  }, [blocked, router, slug, allowed]);
 
   if (!work) {
     return (
@@ -44,13 +54,14 @@ export function EventFrame({ children }: { children: ReactNode }) {
 
   const base = `/workspace/${slug}`;
   const href = (id: string) => (id ? `${base}/${id}` : base);
-  const phoneTab = phoneTabs.some((tab) => tab.id === current) ? current : "more";
+  const tabs = few ? allowed.map((id) => mine.find((section) => section.id === id)!) : phoneTabs;
+  const phoneTab = tabs.some((tab) => tab.id === current) ? current : "more";
 
   return (
     <WorkContext value={work}>
-      <div className="workspace-panel flex-1 rounded-t-3xl bg-panel text-black lg:mx-20 lg:mb-14 lg:min-h-[56.8125rem] lg:flex-none">
+      <div data-few={few || undefined} className="workspace-panel flex-1 rounded-t-3xl bg-panel text-black lg:mx-20 lg:mb-14 lg:min-h-[56.8125rem] lg:flex-none">
         <nav aria-label="Manage event" className="absolute top-4 left-4 hidden flex-col gap-4 lg:flex">
-          {sections.map(({ id, label, Icon }) => (
+          {mine.map(({ id, label, Icon }) => (
             <Link
               key={label}
               href={href(id)}
@@ -63,10 +74,10 @@ export function EventFrame({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <main className="px-6 pt-6 pb-28 lg:py-8 lg:pr-6 lg:pl-28">{children}</main>
+        <main className="px-6 pt-6 pb-28 lg:py-8 lg:pr-6 lg:pl-28">{!blocked && children}</main>
       </div>
-      <nav aria-label="Manage event" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-white px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-[#545454] lg:hidden">
-        {phoneTabs.map(({ id, label, Icon }) => (
+      <nav aria-label="Manage event" className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-line bg-white px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-[#545454] lg:hidden">
+        {tabs.map(({ id, label, Icon }) => (
           <Link key={label} href={href(id)} aria-current={phoneTab === id ? "page" : undefined} className="group flex flex-col items-center gap-1 text-xs aria-[current=page]:font-bold aria-[current=page]:text-brand">
             <span className="flex size-9 items-center justify-center rounded-full text-black group-aria-[current=page]:bg-brand-800 group-aria-[current=page]:text-white"><Icon size="1rem" /></span>
             {label}

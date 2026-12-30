@@ -18,18 +18,18 @@ export async function listBanks(pay: Paystack) {
 }
 
 /** Only owners and admins decide where money goes. */
-async function moneyOwner(db: Db, userId: string): Promise<string> {
-  const row = await one<{ organization_id: string }>(db, "select organization_id from members where user_id = $1 and role in ('owner', 'admin') order by role = 'owner' desc limit 1", [userId]);
-  if (!row) throw new Problem("Only the owner can change where money is sent.", 403);
+async function moneyOwner(db: Db, userId: string, team?: string): Promise<string> {
+  const row = await one<{ organization_id: string }>(db, "select organization_id from members where user_id = $1 and role in ('owner', 'admin') and ($2::uuid is null or organization_id = $2) order by role = 'owner' desc limit 1", [userId, team ?? null]);
+  if (!row) throw new Problem("Only the owner or an admin can change where money is sent.", 403);
   return row.organization_id;
 }
 
-const input = z.object({ number: z.string().regex(/^\d{10}$/, "Check the account number. It has 10 digits."), bank: z.string().min(1).max(20), replaces: z.uuid().nullish() });
+const input = z.object({ number: z.string().regex(/^\d{10}$/, "Check the account number. It has 10 digits."), bank: z.string().min(1).max(20), replaces: z.uuid().nullish(), team: z.uuid().optional() });
 
 /** Asks the bank whose account it is, then emails a code. Nothing changes until the code comes back. */
 export async function startAccount(db: Db, pay: Paystack, mail: Mailer, user: { id: string; name: string; email: string }, given: unknown): Promise<{ id: string; name: string }> {
-  const { number, bank, replaces } = input.parse(given);
-  const organization = await moneyOwner(db, user.id);
+  const { number, bank, replaces, team } = input.parse(given);
+  const organization = await moneyOwner(db, user.id, team);
   await limit(db, `bank:${user.id}`, 10, 60);
   const chosen = (await listBanks(pay)).find((item) => item.code === bank);
   if (!chosen) throw new Problem("Choose a bank from the list.");
@@ -69,18 +69,19 @@ export async function confirmAccount(db: Db, userId: string, given: unknown): Pr
 }
 
 export async function removeAccount(db: Db, userId: string, id: string): Promise<void> {
-  await db.query("update bank_accounts set removed_at = now() where id = $1 and organization_id = $2 and removed_at is null", [z.uuid().parse(id), await moneyOwner(db, userId)]);
+  const account = await one<{ organization_id: string }>(db, "select organization_id from bank_accounts where id = $1 and removed_at is null", [z.uuid().parse(id)]);
+  if (account) await db.query("update bank_accounts set removed_at = now() where id = $1 and organization_id = $2", [id, await moneyOwner(db, userId, account.organization_id)]);
 }
 
-export async function setSchedule(db: Db, userId: string, schedule: unknown): Promise<void> {
-  await db.query("update organizations set payout_schedule = $1 where id = $2", [z.enum(["manual", "automatic"]).parse(schedule), await moneyOwner(db, userId)]);
+export async function setSchedule(db: Db, userId: string, schedule: unknown, team?: string): Promise<void> {
+  await db.query("update organizations set payout_schedule = $1 where id = $2", [z.enum(["manual", "automatic"]).parse(schedule), await moneyOwner(db, userId, team)]);
 }
 
 export async function moneySettings(db: Db, userId: string): Promise<{ accounts: BankAccount[]; schedule: PayoutSchedule }> {
   const [accounts, organization] = await Promise.all([
-    many<{ id: string; bank_name: string; last4: string; account_name: string }>(
-      db, "select id, bank_name, last4, account_name from bank_accounts where removed_at is null and organization_id in (select organization_id from members where user_id = $1 and role in ('owner', 'admin', 'finance')) order by created_at", [userId]),
+    many<{ id: string; organization_id: string; bank_name: string; last4: string; account_name: string }>(
+      db, "select id, organization_id, bank_name, last4, account_name from bank_accounts where removed_at is null and organization_id in (select organization_id from members where user_id = $1 and role in ('owner', 'admin', 'finance')) order by created_at", [userId]),
     one<{ payout_schedule: PayoutSchedule }>(db, "select payout_schedule from organizations o join members m on m.organization_id = o.id where m.user_id = $1 order by m.role = 'owner' desc limit 1", [userId]),
   ]);
-  return { accounts: accounts.map((row) => ({ id: row.id, bank: row.bank_name, last4: row.last4, name: row.account_name })), schedule: organization?.payout_schedule ?? "manual" };
+  return { accounts: accounts.map((row) => ({ id: row.id, bank: row.bank_name, last4: row.last4, name: row.account_name, team: row.organization_id })), schedule: organization?.payout_schedule ?? "manual" };
 }

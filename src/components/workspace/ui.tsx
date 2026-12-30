@@ -56,7 +56,7 @@ export const cardTitle = "text-2xl leading-none font-medium";
 export function PageHeader({ title, back, children }: { title: string; back?: { href: string; label: string }; children?: ReactNode }) {
   return (
     <>
-    {back && <Link href={back.href} className="mb-4 flex w-fit items-center gap-1 text-base font-medium hover:underline lg:hidden"><ArrowLeft2 size="1rem" /> {back.label}</Link>}
+    {back && <Link href={back.href} className="mb-4 flex w-fit items-center gap-1 text-base font-medium hover:underline in-data-few:hidden lg:hidden"><ArrowLeft2 size="1rem" /> {back.label}</Link>}
     <header className="flex flex-col gap-4 lg:h-10 lg:flex-row lg:items-center lg:justify-between">
       <h1><Title>{title}</Title></h1>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

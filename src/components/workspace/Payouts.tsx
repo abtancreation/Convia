@@ -19,7 +19,7 @@ const select = "h-10 cursor-pointer rounded-full bg-white px-4 text-sm lg:bg-pan
 const green = "cursor-pointer rounded-full bg-green font-medium text-black transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Payouts() {
-  const { work, now, slug, base } = useWork();
+  const { work, now, slug, base, boss } = useWork();
   const { save, busy } = useChange();
   const [open, setOpen] = useState<Open>(null);
   const [query, setQuery] = useState("");
@@ -61,8 +61,8 @@ export function Payouts() {
   return (
     <>
       <PageHeader title="Payouts" back={{ href: `${base}/more`, label: "Back to More" }}>
-        <button type="button" className={smallBrand} onClick={() => setOpen({ kind: "settings" })}>Payout Settings</button>
-        <button type="button" className={smallWhite} onClick={() => setOpen({ kind: "bank" })}><Add size="1rem" /> Add Account</button>
+        {boss && <button type="button" className={smallBrand} onClick={() => setOpen({ kind: "settings" })}>Payout Settings</button>}
+        {boss && <button type="button" className={smallWhite} onClick={() => setOpen({ kind: "bank" })}><Add size="1rem" /> Add Account</button>}
         <button type="button" disabled={none} className={`${small} ${green} max-lg:hidden`} onClick={() => setOpen({ kind: "withdraw" })}>Withdraw Funds</button>
       </PageHeader>
 

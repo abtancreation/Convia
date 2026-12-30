@@ -22,7 +22,7 @@ type Money = { accounts: BankAccount[]; schedule: PayoutSchedule };
 const accounts = "workspace/accounts";
 export const listBanks = () => api<{ code: string; name: string }[]>(accounts);
 /** Asks the bank whose account it is, and emails a code to confirm it with. */
-export const startAccount = (number: string, bank: string, replaces?: string) => api<{ id: string; name: string }>(accounts, "POST", { number, bank, replaces });
+export const startAccount = (number: string, bank: string, replaces?: string, team?: string) => api<{ id: string; name: string }>(accounts, "POST", { number, bank, replaces, team });
 export const confirmAccount = (id: string, code: string) => api<Money>(accounts, "PUT", { id, code });
 export const removeAccount = (id: string) => api<Money>(accounts, "DELETE", { id });
-export const saveSchedule = (schedule: PayoutSchedule) => api<Money>(accounts, "PATCH", { schedule });
+export const saveSchedule = (schedule: PayoutSchedule, team?: string) => api<Money>(accounts, "PATCH", { schedule, team });

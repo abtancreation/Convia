@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useAppDispatch } from "@/hooks/store";
 import { useWork } from "@/hooks/useWork";
+import { sectionsFor } from "@/lib/access";
 import { formatCardDate } from "@/lib/dates";
 import { balance } from "@/lib/payouts";
 import { live } from "@/lib/live";
@@ -15,14 +16,14 @@ import { wide, wideBrand } from "./ui";
 
 /** The phone's fourth tab: everything that doesn't fit in the tab bar. */
 export function MoreMenu() {
-  const { work, now, summary, base } = useWork();
+  const { work, now, summary, base, role, boss } = useWork();
   const dispatch = useAppDispatch();
   const links = [
     { href: `${base}/attendees`, label: "Attendees", detail: `${summary.sold.toLocaleString("en-NG")} people · ${summary.checkedIn.toLocaleString("en-NG")} checked in`, Icon: Profile2User },
     { href: `${base}/analytics`, label: "Analytics", detail: "Sales, audience and sources", Icon: StatusUp },
     { href: `${base}/payouts`, label: "Payouts", detail: `₦${balance(work, now).available.toLocaleString("en-NG")} available`, Icon: Money },
     { href: `${base}/settings`, label: "Settings", detail: "Event, tickets and notifications", Icon: Setting2 },
-  ];
+  ].filter(({ href }) => sectionsFor[role].some((id) => href === `${base}/${id}`));
 
   async function leave() {
     try {
@@ -54,6 +55,7 @@ export function MoreMenu() {
           </li>
         ))}
       </ul>
+      {boss && <Link href={work.team ? `/workspace/team?of=${work.team}` : "/workspace/team"} className={`${wide} mt-4 bg-white`}>Team</Link>}
       <Link href="/create" className={`${wideBrand} mt-8 h-14`}><Add size="1.25rem" /> Create Event</Link>
       <button type="button" onClick={leave} className={`${wide} mt-4 bg-white text-danger`}>Log Out</button>
     </div>

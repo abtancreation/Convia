@@ -24,7 +24,7 @@ const looks = {
 type Props = { entry: EntryPoint; /** On its own page the card doesn't link to itself. */ alone?: boolean; onDeleted?: () => void };
 
 export function EntryCard({ entry, alone = false, onDeleted }: Props) {
-  const { work, now, summary, slug, base } = useWork();
+  const { work, now, summary, slug, base, edits } = useWork();
   const { save, busy } = useChange();
   const { copy } = useScanLink();
   const [menu, setMenu] = useState(false);
@@ -60,7 +60,7 @@ export function EntryCard({ entry, alone = false, onDeleted }: Props) {
           <Scan size="1.5rem" className="mt-1 shrink-0" />
           {alone ? <h2 className="min-w-0">{heading}</h2> : <h3 className="min-w-0"><Link href={`${base}/check-in/${entry.id}`} className="hover:underline">{heading}</Link></h3>}
         </div>
-        <div ref={box} className="relative">
+        {edits && <div ref={box} className="relative">
           <button type="button" aria-label={`Options for ${entry.name}`} aria-expanded={menu} onClick={() => setMenu(!menu)} className="-m-2 cursor-pointer rounded-full p-2 hover:bg-panel"><More size="1.5rem" /></button>
           {menu && (
             <div className="absolute top-full right-0 z-20 mt-3 w-48 rounded-2xl border border-line bg-white p-2 shadow-xl">
@@ -69,7 +69,7 @@ export function EntryCard({ entry, alone = false, onDeleted }: Props) {
               <button type="button" className={`${item} text-danger`} onClick={pick(() => setOpen("delete"))}>Delete</button>
             </div>
           )}
-        </div>
+        </div>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-base leading-none font-light">
         {entry.staff !== undefined && <span className="flex items-center gap-1"><Profile2User size="1rem" /><strong className="font-medium">{live ? "Phones:" : "Staff:"}</strong> {entry.staff}</span>}
@@ -80,8 +80,8 @@ export function EntryCard({ entry, alone = false, onDeleted }: Props) {
         <p className="mb-3 flex justify-between text-sm leading-none"><span className="font-medium">{here.length.toLocaleString("en-NG")} checked in</span><span>{percent(here.length, summary.checkedIn)} of check-ins</span></p>
         <Bar part={here.length} whole={summary.checkedIn} tone={look.bar} />
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        <button type="button" disabled={busy || Boolean(work.cancelled)} onClick={() => (status === "active" ? setOpen("close") : set("active"))} className={`h-14 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 rounded-full px-2 text-base font-medium transition ${look.main}`}>{look.action}</button>
+      <div className={`grid gap-4 ${edits ? "grid-cols-2" : ""}`}>
+        {edits && <button type="button" disabled={busy || Boolean(work.cancelled)} onClick={() => (status === "active" ? setOpen("close") : set("active"))} className={`h-14 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 rounded-full px-2 text-base font-medium transition ${look.main}`}>{look.action}</button>}
         <button type="button" disabled={Boolean(work.cancelled)} onClick={() => copy(entry)} className={`disabled:opacity-40 flex h-14 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-base font-medium transition hover:brightness-95 ${look.soft}`}><Link21 size="1.5rem" /> Copy Link</button>
       </div>
       {open === "edit" && <EntryModal entry={entry} onClose={() => setOpen(null)} />}

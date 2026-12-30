@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Role } from "../lib/access";
 import { cities } from "../lib/cities";
 import { formatCardTime } from "../lib/dates";
 import { cityOf } from "../lib/eventDraft";
@@ -42,10 +43,9 @@ const changeInput = z.discriminatedUnion("do", [
 type Change = z.output<typeof changeInput>;
 type Of<K extends Change["do"]> = Extract<Change, { do: K }>;
 
-type Role = "owner" | "admin" | "manager" | "finance" | "door";
 const editors: Role[] = ["owner", "admin", "manager"];
 const rolesFor: Partial<Record<Change["do"], Role[]>> = {
-  "guest.in": [...editors, "door"], "guest.out": [...editors, "door"],
+  "guest.in": [...editors, "door"], "guest.out": [...editors, "door"], "entry.link": [...editors, "door"],
   "event.cancel": ["owner", "admin"],
   "payout.request": ["owner", "admin", "finance"], "payout.cancel": ["owner", "admin", "finance"],
 };
@@ -55,18 +55,18 @@ type Managed = { id: string; role: Role; status: string; starts_at: Date; ends_a
 /** The event, if this person is on its team. To anyone else it doesn't exist. */
 export async function managedEvent(db: Db | Tx, userId: string, slug: string, lock = false): Promise<Managed> {
   const event = await one<Managed>(
-    db, `select e.id, m.role, e.status, e.starts_at, e.ends_at, e.details from events e join members m on m.organization_id = e.organization_id and m.user_id = $1 where e.slug = $2 ${lock ? "for update of e" : ""}`, [userId, slug]);
+    db, `select e.id, m.role, e.status, e.starts_at, e.ends_at, e.details from events e join members m on m.organization_id = e.organization_id and m.user_id = $1 and (m.event_ids is null or e.id = any(m.event_ids)) where e.slug = $2 ${lock ? "for update of e" : ""}`, [userId, slug]);
   if (!event) throw new Problem("We can’t find that event.", 404);
   return event;
 }
 
 /** Makes one change after checking who is asking and whether it still makes sense. */
-export async function changeEvent(db: Db, user: { id: string }, slug: string, given: unknown): Promise<{ eventId: string; link?: string }> {
+export async function changeEvent(db: Db, user: { id: string }, slug: string, given: unknown): Promise<{ eventId: string; role: Role; link?: string }> {
   const change = changeInput.parse(given);
   const event = await managedEvent(db, user.id, slug);
   if (!(rolesFor[change.do] ?? editors).includes(event.role)) throw new Problem("You don’t have access to do that. Ask the owner of this event.", 403);
   if (event.status !== "published") throw new Problem("This event was cancelled, so it can’t be changed.", 409);
-  const done = { eventId: event.id };
+  const done = { eventId: event.id, role: event.role };
 
   // Money has its own locks.
   if (change.do === "event.cancel") {

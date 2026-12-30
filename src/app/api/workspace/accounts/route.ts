@@ -24,4 +24,7 @@ export const POST = (request: Request) => change(request, (app, user, input) => 
 export const PUT = (request: Request) => change(request, (app, user, input) => confirmAccount(app.db, user.id, input));
 export const DELETE = (request: Request) => change(request, (app, user, input) => removeAccount(app.db, user.id, z.object({ id: z.uuid() }).parse(input).id));
 /** Chooses between withdrawing by hand and automatically. */
-export const PATCH = (request: Request) => change(request, (app, user, input) => setSchedule(app.db, user.id, z.object({ schedule: z.unknown() }).parse(input).schedule));
+export const PATCH = (request: Request) => change(request, (app, user, input) => {
+  const { schedule, team } = z.object({ schedule: z.unknown(), team: z.uuid().optional() }).parse(input);
+  return setSchedule(app.db, user.id, schedule, team);
+});

@@ -50,6 +50,9 @@ const workspaceSlice = createSlice({
     moneySet(state, { payload }: PayloadAction<Pick<Workspace, "accounts" | "schedule">>) {
       Object.assign(state, payload);
     },
+    teamScheduleSet(state, { payload }: PayloadAction<{ team: string; schedule: PayoutSchedule }>) {
+      for (const work of state.events) if (work.team === payload.team) work.schedule = payload.schedule;
+    },
     ticketSaved(state, { payload }: For<{ ticket: TicketType; at: string }>) {
       const work = find(state, payload.slug);
       if (work) note(work, put(work.tickets, payload.ticket) ? "Ticket updated" : "Ticket created", payload.ticket.name, payload.at);

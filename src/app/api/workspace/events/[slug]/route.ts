@@ -14,7 +14,7 @@ export const GET = (request: Request, { params }: Context) =>
   reply(async () => {
     const { db } = backend();
     const event = await managedEvent(db, (await member(db)).id, (await params).slug);
-    return eventChanges(db, event.id, since(request));
+    return eventChanges(db, event.id, since(request), event.role);
   });
 
 /** Makes one change, then answers with the event as it is now. */
@@ -22,9 +22,9 @@ export const POST = (request: Request, { params }: Context) =>
   reply(async () => {
     fromOurSite(request);
     const app = backend();
-    const { eventId, link } = await changeEvent(app.db, await member(app.db), (await params).slug, await request.json());
+    const { eventId, role, link } = await changeEvent(app.db, await member(app.db), (await params).slug, await request.json());
     revalidateTag("events", { expire: 0 });
     // Refunds and emails start now instead of at the next round.
     after(() => runJobs(app.db, handlers(app)));
-    return { ...(await eventChanges(app.db, eventId, since(request))), link };
+    return { ...(await eventChanges(app.db, eventId, since(request), role)), link };
   });

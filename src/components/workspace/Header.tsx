@@ -1,6 +1,6 @@
 "use client";
 
-import { LogoutCurve, Notification, User } from "iconsax-reactjs";
+import { LogoutCurve, Notification, People, User } from "iconsax-reactjs";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
@@ -96,6 +96,7 @@ export function Header() {
               <p className="truncate text-sm text-[#6b6b6b]">{user?.email}</p>
               <hr className="-mx-5 my-4 border-line" />
               <Link href="/workspace/profile" onClick={close} className="flex h-10 items-center gap-3 hover:text-brand"><User size="1.25rem" /> Profile settings</Link>
+              <Link href="/workspace/team" onClick={close} className="flex h-10 items-center gap-3 hover:text-brand"><People size="1.25rem" /> Team</Link>
               <button type="button" onClick={leave} className="flex h-10 w-full cursor-pointer items-center gap-3 text-danger hover:opacity-80"><LogoutCurve size="1.25rem" /> Log out</button>
             </>
           )}

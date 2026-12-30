@@ -1,3 +1,5 @@
+import type { Role } from "../lib/access";
+
 export type TicketTier = {
   id: string;
   name: string;
@@ -175,7 +177,7 @@ export type EntryPoint = {
 export type Activity = { id: string; text: string; detail: string; at: string };
 
 /** Only the last four digits are ever kept in the browser. */
-export type BankAccount = { id: string; bank: string; last4: string; name: string };
+export type BankAccount = { id: string; bank: string; last4: string; name: string; /** Whose account it is. */ team?: string };
 
 export type PayoutStatus = "pending" | "paid" | "failed" | "cancelled";
 
@@ -191,6 +193,17 @@ export type Payout = {
   sent?: boolean;
   /** Why a payout failed. */
   reason?: string;
+};
+
+export type TeamMember = { id: string; name: string; email: string; role: Role; /** Null means every event. */ events: string[] | null; you: boolean; photo?: string };
+export type Team = {
+  id: string; name: string; role: Role;
+  members: TeamMember[];
+  invites: { id: string; email: string; role: Role; events: string[] | null }[];
+  /** Events someone's access can be limited to. */
+  events: { id: string; title: string }[];
+  /** Other teams this person belongs to. */
+  others: { id: string; name: string; role: Role }[];
 };
 
 export type PayoutSchedule = "manual" | "automatic";
@@ -212,6 +225,10 @@ export type WorkspaceEvent = {
   muted: string[];
   salesPaused: boolean;
   cancelled?: { reason: string; at: string };
+  /** What this person may do here, and whose event it is. Only for real events. */
+  role?: Role;
+  team?: string;
+  schedule?: PayoutSchedule;
   /** What can be withdrawn now, what has to wait for the event to end, and what other events still owe. In naira. */
   money?: { available: number; later: number; debt: number };
   /** When the backend read this, so the next look only asks for what changed. */

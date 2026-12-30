@@ -10,6 +10,7 @@ import { SoldBar } from "@/components/ui/SoldBar";
 import { PreviewNote } from "@/components/PreviewNote";
 import { useAppSelector } from "@/hooks/store";
 import { useNow } from "@/hooks/useNow";
+import { roleInfo } from "@/lib/access";
 import { formatCardDate, formatCardTime } from "@/lib/dates";
 import { summarize } from "@/lib/workspace";
 import type { WorkspaceEvent } from "@/types";
@@ -35,6 +36,7 @@ function EventCard({ work, look, now }: { work: WorkspaceEvent; look: (typeof lo
         </Link>
       </div>
       <div className={`flex min-w-0 flex-1 flex-col justify-center rounded-b-3xl p-6 sm:stub-edge sm:rounded-none sm:py-8 sm:pr-9 sm:pl-6 ${look.tint}`}>
+        {work.role && work.role !== "owner" && <p className="mb-2 w-fit rounded-full bg-white px-3 py-1.5 text-xs leading-none font-medium text-brand">{roleInfo[work.role].name}</p>}
         {work.cancelled && <p className="mb-2 w-fit rounded-full bg-[#fdeceb] px-3 py-1.5 text-xs leading-none font-medium text-[#b3261e]">Cancelled</p>}
         <h2 className="line-clamp-2 text-2xl leading-[1.1] font-bold">{event.title}</h2>
         <div className={`mt-3 flex flex-col gap-2 text-sm leading-none ${look.ink}`}>
@@ -45,10 +47,10 @@ function EventCard({ work, look, now }: { work: WorkspaceEvent; look: (typeof lo
           </p>
         </div>
         <div className="mt-4 overflow-hidden rounded-lg">
-          <p className={`flex flex-col gap-1 px-4 py-3 text-white ${look.box}`}>
+          {work.role !== "door" && <p className={`flex flex-col gap-1 px-4 py-3 text-white ${look.box}`}>
             <span className="text-xs leading-none">Total Revenue</span>
             <strong className="text-2xl leading-none font-extrabold">₦{revenue.toLocaleString("en-NG")}</strong>
-          </p>
+          </p>}
           {/* The label sits in the middle of what has sold, unless that part is too short for it. */}
           <SoldBar part={sold} whole={capacity} fill={look.fill} className={`h-6 ${look.bar}`}>
             <p className={`absolute inset-y-0 left-0 flex items-center justify-center text-xs leading-none font-bold ${share >= 0.6 ? look.ink : "text-[#1c1405]"}`} style={{ width: share >= 0.6 ? `${share * 86}%` : "100%" }}>{sold.toLocaleString("en-NG")} / {capacity.toLocaleString("en-NG")} tickets sold</p>

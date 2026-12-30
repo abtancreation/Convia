@@ -82,7 +82,7 @@ function useSaveEvent() {
 const formatOf = (event: ConviaEvent): EventFormat => event.format ?? (event.city === "Online" ? "Virtual" : "In-person");
 
 function General() {
-  const { work } = useWork();
+  const { work, boss } = useWork();
   const { event } = work;
   const save = useSaveEvent();
   const [form, setForm] = useState({ title: event.title, description: event.description, category: event.categories[0], format: formatOf(event), visibility: event.visibility ?? "public" });
@@ -120,7 +120,7 @@ function General() {
           <Choices title="Visibility" value={form.visibility} onChange={(visibility) => change({ visibility })} options={[["public", "Public", "Anyone can discover this event."], ["private", "Private", "Only people with the event link can access it."]]} />
         </div>
       </Form>
-      {!work.cancelled && <button type="button" onClick={() => setCancelling(true)} className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center font-medium text-danger hover:underline lg:w-fit">Cancel event</button>}
+      {boss && !work.cancelled && <button type="button" onClick={() => setCancelling(true)} className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center font-medium text-danger hover:underline lg:w-fit">Cancel event</button>}
       {cancelling && <CancelModal onClose={() => setCancelling(false)} />}
     </>
   );

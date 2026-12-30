@@ -12,6 +12,7 @@ import { useAppDispatch } from "@/hooks/store";
 import { usePublish } from "@/hooks/usePublish";
 import { live } from "@/lib/live";
 import * as auth from "@/services/authService";
+import { takeInvite } from "@/services/teamService";
 import { organizerActions } from "@/store/slices/organizerSlice";
 import type { User } from "@/types";
 
@@ -24,13 +25,15 @@ function samePasswords(data: FormData) {
   if (data.get("password") !== data.get("confirm")) throw new Error("The passwords don’t match.");
 }
 
-/** After signing in: publish the waiting event, or open the workspace. */
+/** After signing in: go back to a team invite, publish the waiting event, or open the workspace. */
 function useContinue(publish: boolean) {
   const dispatch = useAppDispatch();
   const publishDraft = usePublish();
   return async (user: User) => {
     dispatch(organizerActions.signedIn(user));
-    if (publish) await publishDraft(user);
+    const invite = takeInvite();
+    if (invite) goTo(`/join?key=${encodeURIComponent(invite)}`);
+    else if (publish) await publishDraft(user);
     else goTo("/workspace");
   };
 }

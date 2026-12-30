@@ -20,6 +20,13 @@ import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { BankAccount, Payout, PayoutSchedule, PayoutStatus } from "@/types";
 import { Chip, type ChipTone, Modal, smallBrand, wideBrand, wideSoft } from "./ui";
 
+/** The accounts of this event's own team. Someone can belong to several. */
+function useAccounts() {
+  const { work } = useWork();
+  const accounts = useAppSelector((state) => state.workspace.accounts);
+  return work.team ? accounts.filter((account) => account.team === work.team) : accounts;
+}
+
 const naira = (value: number) => `₦${value.toLocaleString("en-NG")}`;
 const errorText = "leading-tight font-medium text-danger";
 export const payoutLabel: Record<PayoutStatus, [ChipTone, string]> = { paid: ["green", "Paid"], pending: ["yellow", "Pending"], failed: ["red", "Failed"], cancelled: ["grey", "Cancelled"] };
@@ -33,7 +40,8 @@ const AccountTile = ({ account }: { account: BankAccount }) => <Tile label="Bank
 export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: { amount?: number; onClose: () => void; onView: (id: string) => void; onAddAccount: () => void }) {
   const { work, now, slug } = useWork();
   const { save, busy } = useChange();
-  const accounts = useAppSelector((state) => state.workspace.accounts);
+  const accounts = useAccounts();
+  const { boss } = useWork();
   const { available } = balance(work, now);
   const [step, setStep] = useState<"amount" | "confirm" | "done">("amount");
   const [text, setText] = useState(start ? String(Math.min(start, available)) : "");
@@ -50,8 +58,8 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
   if (!account) {
     return (
       <Modal title="Withdraw Funds" onClose={onClose}>
-        <p className="font-light">Add the bank account you want your money sent to first.</p>
-        <button type="button" className={`${wideBrand} mt-8`} onClick={onAddAccount}>Add Bank Account</button>
+        <p className="font-light">{boss ? "Add the bank account you want your money sent to first." : "The owner has to add a bank account first."}</p>
+        {boss && <button type="button" className={`${wideBrand} mt-8`} onClick={onAddAccount}>Add Bank Account</button>}
       </Modal>
     );
   }
@@ -188,6 +196,7 @@ export function PayoutModal({ payout, onClose, onRetry, onReview }: { payout: Pa
 /** Adds or changes a real bank account. The bank tells us the name, and an emailed code proves it's the owner. */
 function RealBankModal({ account, onClose }: { account?: BankAccount; onClose: () => void }) {
   const dispatch = useAppDispatch();
+  const { work } = useWork();
   const email = useAppSelector((state) => state.organizer.user?.email);
   const [list, setList] = useState<{ code: string; name: string }[]>([]);
   const [number, setNumber] = useState("");
@@ -218,7 +227,7 @@ function RealBankModal({ account, onClose }: { account?: BankAccount; onClose: (
   };
   const start = run(async () => {
     if (!/^\d{10}$/.test(number)) throw new Error("A Nigerian account number has 10 digits.");
-    setCheck(await startAccount(number, bank, account?.id));
+    setCheck(await startAccount(number, bank, account?.id, work.team));
   });
   const confirm = run(async () => {
     dispatch(workspaceActions.moneySet(await confirmAccount(check!.id, code)));
@@ -332,7 +341,10 @@ const schedules: [PayoutSchedule, string, string][] = [
 
 export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () => void; onEdit: (account: BankAccount) => void; onAdd: () => void }) {
   const dispatch = useAppDispatch();
-  const { accounts, schedule } = useAppSelector((state) => state.workspace);
+  const { work } = useWork();
+  const accounts = useAccounts();
+  const everyday = useAppSelector((state) => state.workspace.schedule);
+  const schedule = work.schedule ?? everyday;
   const name = useId();
   const [choice, setChoice] = useState(schedule);
   const [busy, setBusy] = useState(false);
@@ -358,7 +370,8 @@ export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () =>
     if (await change(() => removeAccount(id), workspaceActions.accountRemoved(id))) toast.success("Bank account removed");
   }
   async function save() {
-    if (!(await change(() => saveSchedule(choice), workspaceActions.scheduleSet(choice)))) return;
+    if (!(await change(() => saveSchedule(choice, work.team), workspaceActions.scheduleSet(choice)))) return;
+    if (work.team) dispatch(workspaceActions.teamScheduleSet({ team: work.team, schedule: choice }));
     toast.success("Payout settings saved");
     onClose();
   }
