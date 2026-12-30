@@ -1,0 +1,38 @@
+import { one, type Db } from "./db";
+import type { Mailer } from "./mail";
+
+const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
+
+/** Tells a buyer their event is off and what happens to their money. */
+export async function emailCancelled(db: Db, mail: Mailer, orderId: string, site: string): Promise<void> {
+  const order = await one<{ reference: string; buyer_name: string; buyer_email: string; title: string; cancel_reason: string; refund: number | null }>(
+    db,
+    `select o.reference, o.buyer_name, o.buyer_email, e.title, e.cancel_reason, r.amount as refund
+     from orders o join events e on e.id = o.event_id left join refunds r on r.order_id = o.id where o.id = $1`, [orderId]);
+  if (!order) return;
+  await mail({
+    to: order.buyer_email, subject: `${order.title} was cancelled`,
+    lines: [
+      `Hi ${order.buyer_name}, we’re sorry: ${order.title} will no longer hold, and your ticket won’t work at the entrance.`,
+      `The organizer’s reason: ${order.cancel_reason}`,
+      ...(order.refund ? [`We’re sending ${naira(order.refund)} back to the card or account you paid with. Banks can take a few working days to show it.`] : []),
+    ],
+    button: { label: "View my order", url: `${site}/tickets/${order.reference}` },
+  }, `cancelled-${order.reference}`);
+}
+
+/** Lets the owner know money is about to leave, in case it wasn't them. */
+export async function emailPayout(db: Db, mail: Mailer, payoutId: string, site: string): Promise<void> {
+  const payout = await one<{ reference: string; amount: number; fee: number; bank_name: string; last4: string; title: string; slug: string; email: string; name: string }>(
+    db,
+    `select p.reference, p.amount, p.fee, b.bank_name, b.last4, e.title, e.slug, u.email, u.name
+     from payouts p join bank_accounts b on b.id = p.bank_account_id join events e on e.id = p.event_id
+     join members m on m.organization_id = e.organization_id and m.role = 'owner' join users u on u.id = m.user_id
+     where p.id = $1 and p.status = 'pending' limit 1`, [payoutId]);
+  if (!payout) return;
+  await mail({
+    to: payout.email, subject: `Withdrawal of ${naira(payout.amount)} requested`,
+    lines: [`Hi ${payout.name}, ${naira(payout.amount - payout.fee)} from ${payout.title} will go to ${payout.bank_name} •••• ${payout.last4} in about an hour.`, "If this wasn’t you, cancel it now and change your password."],
+    button: { label: "See this withdrawal", url: `${site}/workspace/${payout.slug}/payouts` },
+  }, `payout-${payout.reference}`);
+}

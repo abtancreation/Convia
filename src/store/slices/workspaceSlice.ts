@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { BankAccount, ConviaEvent, Discount, EntryPoint, EntryStatus, Guest, Payout, PayoutSchedule, TicketType, Workspace, WorkspaceEvent } from "@/types";
+import type { BankAccount, ConviaEvent, Discount, EntryPoint, EntryStatus, EventChanges, Guest, Payout, PayoutSchedule, TicketType, Workspace, WorkspaceEvent } from "@/types";
 
 type WorkspaceState = Workspace & { ready: boolean };
 type For<T> = PayloadAction<{ slug: string } & T>;
@@ -28,6 +28,27 @@ const workspaceSlice = createSlice({
     loaded: (_, action: PayloadAction<Workspace>) => ({ ready: true, ...action.payload }),
     eventAdded(state, action: PayloadAction<WorkspaceEvent>) {
       state.events.unshift(action.payload);
+    },
+    /** What the backend says an event looks like now. */
+    refreshed(state, { payload }: For<EventChanges>) {
+      const work = find(state, payload.slug);
+      if (!work) return;
+      Object.assign(work, payload.work, { cancelled: payload.work.cancelled });
+      const places = new Map(work.guests.map((guest, i) => [guest.id, i]));
+      const fresh: Guest[] = [];
+      for (const guest of payload.guests) {
+        const place = places.get(guest.id);
+        if (place === undefined) fresh.push(guest);
+        else work.guests[place] = guest;
+      }
+      if (fresh.length) work.guests.unshift(...fresh.sort((a, b) => b.registeredAt.localeCompare(a.registeredAt)));
+      for (const id of payload.out) {
+        const place = places.get(id);
+        if (place !== undefined) delete work.guests[place].checkedIn;
+      }
+    },
+    moneySet(state, { payload }: PayloadAction<Pick<Workspace, "accounts" | "schedule">>) {
+      Object.assign(state, payload);
     },
     ticketSaved(state, { payload }: For<{ ticket: TicketType; at: string }>) {
       const work = find(state, payload.slug);

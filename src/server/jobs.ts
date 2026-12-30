@@ -6,8 +6,8 @@ export type Handlers = Record<string, (payload: Record<string, string>) => Promi
 const TRIES = 12;
 
 /** Adds work inside the caller's transaction, so it exists only if the change it belongs to does. */
-export async function addJob(db: Runner, kind: string, key: string, payload: Record<string, string>): Promise<void> {
-  await db.query("insert into jobs (kind, key, payload) values ($1, $2, $3) on conflict (key) do nothing", [kind, `${kind}:${key}`, payload]);
+export async function addJob(db: Runner, kind: string, key: string, payload: Record<string, string>, waitMinutes = 0): Promise<void> {
+  await db.query("insert into jobs (kind, key, payload, run_at) values ($1, $2, $3, now() + make_interval(mins => $4)) on conflict (key) do nothing", [kind, `${kind}:${key}`, payload, waitMinutes]);
 }
 
 /** Does the work that is due. Several servers can run this at once without doing anything twice. */

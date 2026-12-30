@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { Problem } from "./problem";
 
 export type Payment = { reference: string; status: string; /** Kobo. */ amount: number; currency: string; id: string };
 
@@ -8,6 +9,11 @@ export type Paystack = {
   findPayment(reference: string): Promise<Payment | null>;
   refund(input: { payment: string; amount: number; reference: string }): Promise<{ id: string }>;
   transfer(input: { reference: string; amount: number; recipient: string; reason: string }): Promise<void>;
+  banks(): Promise<{ code: string; name: string }[]>;
+  /** The name on an account, or null when the bank has no such account. */
+  accountName(input: { number: string; bank: string }): Promise<string | null>;
+  /** Saves an account with Paystack. Only the code it returns is kept by us. */
+  saveAccount(input: { name: string; number: string; bank: string }): Promise<string>;
 };
 
 export function paystack(secretKey: string, base = "https://api.paystack.co"): Paystack {
@@ -42,6 +48,27 @@ export function paystack(secretKey: string, base = "https://api.paystack.co"): P
       const { ok, message, data } = await call("/transfer", { source: "balance", currency: "NGN", reference, amount, recipient, reason });
       if (!ok) throw new Error(message);
       if (data.status === "otp") throw new Error("Paystack is asking for a one-time code. Turn that off for transfers in the dashboard.");
+    },
+    async banks() {
+      const { ok, message, data } = await call("/bank?currency=NGN&perPage=100");
+      if (!ok) throw new Error(message);
+      const seen = new Set<string>();
+      return (data as unknown as { code: string; name: string; active?: boolean }[])
+        .filter(({ code, active }) => active !== false && !seen.has(code) && seen.add(code))
+        .map(({ code, name }) => ({ code, name }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async accountName({ number, bank }) {
+      const { ok, code, message, data } = await call(`/bank/resolve?account_number=${encodeURIComponent(number)}&bank_code=${encodeURIComponent(bank)}`);
+      if (!ok && /limit/i.test(message)) throw new Problem("Paystack can’t check more accounts right now. Please try again tomorrow.", 503);
+      if (!ok && (code === 400 || code === 404 || code === 422)) return null;
+      if (!ok) throw new Error(message);
+      return String(data.account_name);
+    },
+    async saveAccount({ name, number, bank }) {
+      const { ok, message, data } = await call("/transferrecipient", { type: "nuban", currency: "NGN", name, account_number: number, bank_code: bank });
+      if (!ok) throw new Error(message);
+      return String(data.recipient_code);
     },
   };
 }

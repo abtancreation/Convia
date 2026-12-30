@@ -4,11 +4,12 @@ import { goTo } from "@/components/brand/PageCurtain";
 import { Add, ArrowLeft2, ScanBarcode, SearchNormal1 } from "iconsax-reactjs";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useScanLink } from "@/hooks/useScanLink";
 import { useWork } from "@/hooks/useWork";
 import { formatCardTime, formatShortTime } from "@/lib/dates";
 import { checkInRate, entryStatus } from "@/lib/workspace";
 import { EntryCard } from "./EntryCard";
-import { EntryModal, scanPath } from "./EntryModals";
+import { EntryModal } from "./EntryModals";
 import { card, cardTitle, Empty, Metrics, PAGE_SIZE, PageHeader, Pages, smallBrand, Table, wideBrand } from "./ui";
 
 const count = (value: number) => value.toLocaleString("en-NG");
@@ -26,7 +27,8 @@ function Figures({ title, rows, total }: { title: string; rows: [string, number]
 }
 
 export function CheckIn() {
-  const { work, now, summary, slug } = useWork();
+  const { work, now, summary } = useWork();
+  const { open: openScanner, busy: opening } = useScanLink();
   const [adding, setAdding] = useState(false);
   const active = work.entries.filter((entry) => entryStatus(entry, now) === "active");
   const rate = useMemo(() => checkInRate(work.guests), [work.guests]);
@@ -56,14 +58,14 @@ export function CheckIn() {
         </div>
       ) : (
         <>
-          <Link href={scanPath(slug, (active[0] ?? work.entries[0]).id)} className={`${wideBrand} mt-8 h-14 lg:hidden`}>Open Scanner</Link>
+          <button type="button" disabled={opening} onClick={() => openScanner((active[0] ?? work.entries[0]).id)} className={`${wideBrand} mt-8 h-14 lg:hidden`}>Open Scanner</button>
           <div className="lg:min-h-[24.5rem]">
             <div className="mt-8 mb-4 flex items-end justify-between lg:mt-6">
               <div>
                 <h2 className="text-2xl leading-none font-bold">Entry Point</h2>
                 <p className="mt-1.5 text-sm leading-none font-light">Manage where attendees enter your event.</p>
               </div>
-              <Link href={scanPath(slug, (active[0] ?? work.entries[0]).id)} className={`${smallBrand} max-lg:hidden`}><ScanBarcode size="1rem" /> Open Scanner</Link>
+              <button type="button" disabled={opening} onClick={() => openScanner((active[0] ?? work.entries[0]).id)} className={`${smallBrand} max-lg:hidden`}><ScanBarcode size="1rem" /> Open Scanner</button>
             </div>
             <ul className="grid gap-4 lg:grid-cols-3 lg:gap-6">
               {work.entries.map((entry) => <li key={entry.id}><EntryCard entry={entry} /></li>)}
@@ -82,7 +84,8 @@ export function CheckIn() {
 
 /** One entry point and everyone who came in through it. */
 export function EntryDetail({ entryId }: { entryId: string }) {
-  const { work, slug, base } = useWork();
+  const { work, base } = useWork();
+  const { open: openScanner, busy: opening } = useScanLink();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const entry = work.entries.find((item) => item.id === entryId);
@@ -106,7 +109,7 @@ export function EntryDetail({ entryId }: { entryId: string }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-[28.8125rem_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="flex flex-col gap-4">
           <EntryCard entry={entry} alone onDeleted={() => goTo(`${base}/check-in`)} />
-          <Link href={scanPath(slug, entry.id)} className={`${wideBrand} h-14`}>Open Scanner</Link>
+          <button type="button" disabled={opening} onClick={() => openScanner(entry.id)} className={`${wideBrand} h-14`}>Open Scanner</button>
         </div>
         <section className="lg:rounded-2xl lg:bg-white lg:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

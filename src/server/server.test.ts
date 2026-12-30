@@ -23,6 +23,9 @@ function pretend() {
     async findPayment(reference) { return payments.get(reference) ?? null; },
     async refund(input) { sent.refunds.push(input); return { id: "1" }; },
     async transfer(input) { sent.transfers.push(input); },
+    async banks() { return [{ code: "057", name: "Zenith Bank" }, { code: "058", name: "GTBank" }]; },
+    async accountName({ number }) { return number === "0000000000" ? null : "ADA OBI"; },
+    async saveAccount({ number }) { return `RCP_${number.slice(-4)}`; },
   };
   const charge = (reference: string, amount: number, extra: Partial<Payment> = {}) => {
     const payment = { reference, amount, status: "success", currency: "NGN", id: "99", ...extra };
@@ -185,9 +188,20 @@ describe.skipIf(!url)("with a database", () => {
   });
 
   describe("the organizer's money", () => {
+    const end = (s: Setup) => db.query("update events set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 second' where id = $1", [s.eventId]);
+    it("stays put until the event has ended", async () => {
+      const s = await setUp();
+      await buy(s, 2);
+      const ask = () => requestPayout(db, { eventId: s.eventId, bankAccountId: s.bankId, amount: 60_000_00 });
+      await expect(ask()).rejects.toThrow("once your event has ended");
+      await end(s);
+      await expect(cancelEvent(db, s.eventId, "Too late", false)).rejects.toThrow("already ended");
+      await ask();
+    });
     it("can't be withdrawn twice by asking twice at once", async () => {
       const s = await setUp();
       await buy(s, 2);
+      await end(s);
       const ask = () => requestPayout(db, { eventId: s.eventId, bankAccountId: s.bankId, amount: 60_000_00 });
       const tries = await Promise.allSettled([ask(), ask(), ask(), ask()]);
       expect(tries.filter((t) => t.status === "fulfilled")).toHaveLength(1);
@@ -197,6 +211,7 @@ describe.skipIf(!url)("with a database", () => {
       const s = await setUp();
       await buy(s, 2);
       const { pay, sent } = pretend();
+      await end(s);
       const { id, fee } = await requestPayout(db, { eventId: s.eventId, bankAccountId: s.bankId, amount: 100_000_00 });
       await sendPayout(db, pay, id);
       await sendPayout(db, pay, id); // a retry uses the same reference
@@ -210,7 +225,9 @@ describe.skipIf(!url)("with a database", () => {
       const s = await setUp();
       const bought = await buy(s, 2);
       await buy(s, 1);
+      await end(s);
       await requestPayout(db, { eventId: s.eventId, bankAccountId: s.bankId, amount: 20_000_00 });
+      await db.query("update events set ends_at = now() + interval '1 day' where id = $1", [s.eventId]);
       expect(await cancelEvent(db, s.eventId, "Venue closed", false)).toEqual({ orders: 2, amount: 150_000_00 });
       expect((await balance(db, s.eventId)).available).toBe(0);
       expect((await ticketsOf(s)).every((t) => t.status === "void")).toBe(true);
@@ -221,9 +238,11 @@ describe.skipIf(!url)("with a database", () => {
       const s = await setUp();
       await buy(s, 2);
       const { pay, sent } = pretend();
+      await end(s);
       const { id } = await requestPayout(db, { eventId: s.eventId, bankAccountId: s.bankId, amount: 80_000_00 });
       await sendPayout(db, pay, id);
       await payoutUpdated(db, sent.transfers[0].reference, "paid");
+      await db.query("update events set ends_at = now() + interval '1 day' where id = $1", [s.eventId]);
       await cancelEvent(db, s.eventId, "Rain", true);
       expect((await balance(db, s.eventId)).available).toBe(-80_000_00);
     });

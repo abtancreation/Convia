@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useAppSelector } from "@/hooks/store";
 import { useWorkspace } from "@/hooks/useWorkspace";
-import { live } from "@/lib/live";
 
 /** Sends people who aren't signed in to the log in page. The backend checks this too. */
 export function SignedIn({ children }: { children: ReactNode }) {
@@ -27,10 +26,5 @@ export function SignedIn({ children }: { children: ReactNode }) {
     );
   }
   if (!ready || !user) return <div aria-busy="true" aria-label="Loading your workspace" className="wash-workspace min-h-screen" />;
-  return (
-    <>
-      {live && <p className="bg-yellow-tint px-6 py-2 text-center text-sm text-[#645116]">Your events, sales and guests are real. Changes you make inside the workspace aren’t saved yet.</p>}
-      {children}
-    </>
-  );
+  return children;
 }

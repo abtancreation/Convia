@@ -10,9 +10,11 @@ import { categoryTabs, cities } from "@/components/categories";
 import { ImagePicker } from "@/components/ui/ImagePicker";
 import { Select, Text, TextArea, Toggle, When } from "@/components/ui/light-form";
 import { useAppDispatch } from "@/hooks/store";
+import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
 import { formatCardDate, formatCardTime, formatDay, fromParts, toParts } from "@/lib/dates";
 import { cityOf } from "@/lib/eventDraft";
+import { live } from "@/lib/live";
 import { formatNaira } from "@/lib/money";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { ConviaEvent, EventFormat } from "@/types";
@@ -30,11 +32,14 @@ const tabs = [
 ];
 
 /** A settings form: its fields, one message when something is wrong, and Save. */
-function Form({ onSave, columns = true, children }: { onSave: () => string | null; columns?: boolean; children: ReactNode }) {
+function Form({ onSave, columns = true, children }: { onSave: () => Promise<string | null>; columns?: boolean; children: ReactNode }) {
   const [error, setError] = useState("");
-  function submit(event: FormEvent) {
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    const problem = onSave() ?? "";
+    setBusy(true);
+    const problem = (await onSave()) ?? "";
+    setBusy(false);
     setError(problem);
     if (!problem) toast.success("Changes saved");
   }
@@ -42,7 +47,7 @@ function Form({ onSave, columns = true, children }: { onSave: () => string | nul
     <form onSubmit={submit}>
       <div className={columns ? "grid gap-6 lg:grid-cols-2 lg:gap-x-20" : ""}>{children}</div>
       {error && <p role="alert" className="mt-6 font-medium text-danger">{error}</p>}
-      <button type="submit" className="mt-8 h-14 w-full cursor-pointer rounded-full bg-brand px-12 font-medium text-white transition hover:bg-brand-800 lg:w-auto">Save Changes</button>
+      <button type="submit" disabled={busy} className="mt-8 h-14 w-full cursor-pointer disabled:cursor-wait disabled:opacity-60 rounded-full bg-brand px-12 font-medium text-white transition hover:bg-brand-800 lg:w-auto">{busy ? "Saving…" : "Save Changes"}</button>
     </form>
   );
 }
@@ -64,13 +69,12 @@ function Choices<T extends string>({ title, value, options, onChange }: { title:
   );
 }
 
-/** Saves changes to the event itself. */
+/** Saves changes to the event itself: `change` for the backend, `event` for a sample. */
 function useSaveEvent() {
   const { slug } = useWork();
-  const dispatch = useAppDispatch();
-  return (event: Partial<ConviaEvent>) => {
-    dispatch(workspaceActions.eventUpdated({ slug, event, at: new Date().toISOString() }));
-  };
+  const { save } = useChange();
+  return (event: Partial<ConviaEvent>, change: Record<string, unknown> = event) =>
+    save({ do: "event.save", ...change }, workspaceActions.eventUpdated({ slug, event, at: new Date().toISOString() }));
 }
 
 const formatOf = (event: ConviaEvent): EventFormat => event.format ?? (event.city === "Online" ? "Virtual" : "In-person");
@@ -88,13 +92,12 @@ function General() {
   return (
     <>
       <Form
-        onSave={() => {
+        onSave={async () => {
           if (!form.title.trim()) return "Add a name for your event.";
           if (!form.description.trim()) return "Tell people what your event is about.";
           if (form.format !== "In-person" && !event.link) return "Add a meeting link under Date & Location first.";
           if (form.format !== "Virtual" && event.city === "Online") return "Add a venue under Date & Location first.";
-          save({ title: form.title.trim(), description: form.description.trim(), categories: [form.category, ...event.categories.slice(1).filter((name) => name !== form.category)], format: form.format, visibility: form.visibility });
-          return null;
+          return save({ title: form.title.trim(), description: form.description.trim(), categories: [form.category, ...event.categories.slice(1).filter((name) => name !== form.category)], format: form.format, visibility: form.visibility });
         }}
       >
         <div className="flex min-w-0 flex-col gap-6">
@@ -128,10 +131,13 @@ function Details() {
   const change = (next: Partial<typeof form>) => setForm({ ...form, ...next });
   return (
     <Form
-      onSave={() => {
+      onSave={async () => {
         if (!form.organizer.trim()) return "Add who is hosting this event.";
-        save({ wideBanner: form.wide || undefined, cover: form.cover || undefined, organizer: { ...event.organizer, name: form.organizer.trim() } });
-        return null;
+        const name = form.organizer.trim();
+        return save(
+          { wideBanner: form.wide || undefined, cover: form.cover || undefined, organizer: { ...event.organizer, name } },
+          { pictures: { wide: form.wide, cover: form.cover }, host: name === event.organizer.name ? undefined : name },
+        );
       }}
     >
       <div className="flex min-w-0 flex-col gap-6">
@@ -153,7 +159,7 @@ function Place() {
   const overnight = Boolean(form.end) && form.end <= form.start;
   const online = form.format !== "In-person";
 
-  function apply() {
+  async function apply() {
     const startsAt = fromParts(form.date, form.start);
     if (startsAt !== fromParts(start.date, start.time) && new Date(startsAt).getTime() <= now) return "The start needs to be in the future.";
     if (form.format !== "Virtual" && !form.venue.trim()) return "Add the venue and its address.";
@@ -170,8 +176,7 @@ function Place() {
       next.endsAt = new Date(new Date(fromParts(form.date, form.end)).getTime() + (overnight ? 86_400_000 : 0)).toISOString();
       next.endLabel = formatCardTime(next.endsAt);
     }
-    save(next);
-    return null;
+    return save(next, { startsAt, endsAt: next.endsAt, format: form.format, venue: form.venue.trim(), link: next.link });
   }
 
   return (
@@ -203,19 +208,19 @@ function Place() {
 
 function Sales() {
   const { work, summary, slug, base } = useWork();
-  const dispatch = useAppDispatch();
+  const { save } = useChange();
   const first = work.tickets.reduce((low, ticket) => (new Date(ticket.startsAt) < new Date(low) ? ticket.startsAt : low), work.tickets[0]?.startsAt ?? work.event.salesEndAt);
   const [from, to] = [toParts(first), toParts(work.event.salesEndAt)];
   const [form, setForm] = useState({ startDate: from.date, startTime: from.time, endDate: to.date, endTime: to.time, sales: work.salesPaused ? "pause" : "allow" });
   const change = (next: Partial<typeof form>) => setForm({ ...form, ...next });
 
-  function apply() {
+  async function apply() {
     const startsAt = fromParts(form.startDate, form.startTime);
     const endsAt = fromParts(form.endDate, form.endTime);
     if (new Date(endsAt) <= new Date(startsAt)) return "Sales need to end after they start.";
     if (new Date(endsAt) > new Date(work.event.startsAt)) return "Sales need to end before the event starts.";
-    dispatch(workspaceActions.salesSet({ slug, paused: form.sales === "pause", startsAt, endsAt, at: new Date().toISOString() }));
-    return null;
+    const paused = form.sales === "pause";
+    return save({ do: "sales.set", paused, startsAt, endsAt }, workspaceActions.salesSet({ slug, paused, startsAt, endsAt, at: new Date().toISOString() }));
   }
 
   return (
@@ -247,33 +252,36 @@ const notices = [
   { title: "Organizer Notifications", detail: "Alerts sent to you and your team.", items: ["New registration", "Ticket sold", "Refund requested", "Event published", "Payout update"] },
 ];
 /** Buyers can't do without these two. */
-const always = ["Ticket delivery", "Cancellation notification"];
+const always = ["Ticket delivery", "Cancellation notification", ...(live ? ["Payout update"] : [])];
 
 function Notifications() {
   const { work, slug } = useWork();
   const dispatch = useAppDispatch();
   const [muted, setMuted] = useState(work.muted);
+  const groups = notices.map((group) => (
+    <section key={group.title} className="rounded-2xl bg-panel p-4">
+      <h3 className="text-xl leading-none font-medium">{group.title}</h3>
+      <p className="mt-1.5 text-sm font-light">{group.detail}</p>
+      <ul className="mt-4 flex flex-col gap-2">
+        {group.items.map((item) => (
+          <li key={item} className="flex min-h-12 items-center justify-between gap-4 rounded-lg bg-white px-4">
+            <span className="font-medium">{item}</span>
+            {always.includes(item) ? <span className="text-sm font-light text-[#5c5c5c]">Always on</span> : live ? <span className="text-sm font-light text-[#5c5c5c]">Coming soon</span> : <Toggle label={<span className="sr-only">{item}</span>} checked={!muted.includes(item)} onChange={(on) => setMuted(on ? muted.filter((other) => other !== item) : [...muted, item])} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
+  // Nothing to choose yet: the messages that are sent are the ones nobody should miss.
+  if (live) return <div className="grid gap-6 lg:grid-cols-2 lg:gap-x-20">{groups}</div>;
   return (
     <Form
-      onSave={() => {
+      onSave={async () => {
         dispatch(workspaceActions.mutedSet({ slug, muted }));
         return null;
       }}
     >
-      {notices.map((group) => (
-        <section key={group.title} className="rounded-2xl bg-panel p-4">
-          <h3 className="text-xl leading-none font-medium">{group.title}</h3>
-          <p className="mt-1.5 text-sm font-light">{group.detail}</p>
-          <ul className="mt-4 flex flex-col gap-2">
-            {group.items.map((item) => (
-              <li key={item} className="flex min-h-12 items-center justify-between gap-4 rounded-lg bg-white px-4">
-                <span className="font-medium">{item}</span>
-                {always.includes(item) ? <span className="text-sm font-light text-[#5c5c5c]">Always on</span> : <Toggle label={<span className="sr-only">{item}</span>} checked={!muted.includes(item)} onChange={(on) => setMuted(on ? muted.filter((other) => other !== item) : [...muted, item])} />}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {groups}
     </Form>
   );
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cities } from "../lib/cities";
 import { createSteps, draftToEvent, stepError } from "../lib/eventDraft";
-import type { CardTheme, ConviaEvent, EventDraft, WorkspaceEvent } from "../types";
+import type { CardTheme, ConviaEvent, EventChanges, EventDraft, EventWork, Guest, WorkspaceEvent } from "../types";
 import { many, one, tx, type Db, type Runner } from "./db";
 import { imageUrl, saveImage } from "./images";
 import { limit } from "./limits";
@@ -20,8 +20,12 @@ const draftInput = z.object({
 });
 
 /** What the pages show about an event. Nothing in here decides money or entry. */
-type Details = Pick<ConviaEvent, "subtitle" | "description" | "venue" | "city" | "categories" | "endLabel" | "format" | "link" | "theme"> & {
+export type Details = Pick<ConviaEvent, "subtitle" | "description" | "venue" | "city" | "categories" | "endLabel" | "format" | "link" | "theme"> & {
   coverId?: string;
+  /** The wide picture for computers. */
+  wideId?: string;
+  /** Who is hosting, when it isn't the account's own name. */
+  host?: string;
   registration: Pick<EventDraft, "collectPhone" | "collectGender" | "detailsFrom" | "questions">;
 };
 
@@ -68,7 +72,7 @@ export async function publishEvent(db: Db, user: { id: string; name: string }, i
 type EventRow = {
   id: string; slug: string; title: string; details: Details; starts_at: Date; ends_at: Date; status: string; visibility: "public" | "private"; sales_paused: boolean;
   cancelled_at: Date | null; cancel_reason: string | null; organizer: string; photo_id: string | null; registered: number;
-  types: { id: string; name: string; price: number; total: number; held: number; sold: number; sales_start: string; sales_end: string; active: boolean; per_person: number | null }[];
+  types: { id: string; name: string; description: string; price: number; total: number; held: number; sold: number; sales_start: string; sales_end: string; active: boolean; per_person: number | null }[];
 };
 
 const select = `select e.*, o.name as organizer,
@@ -82,7 +86,7 @@ const lagos = (date: Date) => `${new Date(date.getTime() + 3_600_000).toISOStrin
 
 function toEvent(row: EventRow, now = Date.now()): ConviaEvent {
   // The link to an online event is only for the organizer and, later, for ticket holders.
-  const { subtitle, description, venue, city, categories, endLabel, format, theme, coverId } = row.details;
+  const { subtitle, description, venue, city, categories, endLabel, format, theme, coverId, wideId, host } = row.details;
   const image = coverId && imageUrl(coverId);
   const closed = row.status === "cancelled" || row.sales_paused;
   const open = closed ? [] : row.types.filter((type) => type.active && Date.parse(type.sales_start) <= now);
@@ -91,8 +95,8 @@ function toEvent(row: EventRow, now = Date.now()): ConviaEvent {
     slug: row.slug, title: row.title, startsAt: lagos(row.starts_at), endsAt: lagos(row.ends_at), visibility: row.visibility,
     salesEndAt: lagos(new Date(Math.max(row.starts_at.getTime() * Number(!open.length), ...open.map((type) => Date.parse(type.sales_end))))),
     tiers: open.map((type) => ({ id: type.id, name: type.name, price: type.price / 100, remaining: Date.parse(type.sales_end) < now ? 0 : Math.max(0, type.total - type.held - type.sold) })),
-    poster: image, cover: image,
-    organizer: { name: row.organizer, avatar: row.photo_id ? imageUrl(row.photo_id) : "/events/avatar-b.webp" },
+    poster: image, cover: image, wideBanner: wideId && imageUrl(wideId),
+    organizer: { name: host ?? row.organizer, avatar: row.photo_id ? imageUrl(row.photo_id) : "/events/avatar-b.webp" },
     registered: row.registered || undefined,
     cancelled: row.status === "cancelled" || undefined,
   };
@@ -109,31 +113,72 @@ export async function getEvent(db: Runner, slug: string): Promise<ConviaEvent | 
   return row && toEvent(row);
 }
 
-/** All of a person's events with their guests and doors, in the shape the workspace uses. */
-export async function loadWorkspace(db: Db, userId: string): Promise<WorkspaceEvent[]> {
-  const rows = await many<EventRow>(db, `${select} where e.organization_id in (select organization_id from members where user_id = $1) order by e.created_at desc limit 100`, [userId]);
+type GuestRow = { event_id: string; id: string; reference: string; holder_name: string; holder_email: string; ticket_type_id: string; created_at: Date; paid: number; scanned_at: Date | null; entry_point_id: string | null };
+const guestSql = `select t.event_id, t.id, o.reference, t.holder_name, t.holder_email, t.ticket_type_id, t.created_at, t.paid, a.scanned_at, a.entry_point_id
+  from tickets t join orders o on o.id = t.order_id left join admissions a on a.ticket_id = t.id`;
+const toGuest = (g: GuestRow): Guest => ({
+  id: g.id, order: g.reference, name: g.holder_name, email: g.holder_email, ticketId: g.ticket_type_id, registeredAt: g.created_at.toISOString(), paid: g.paid / 100,
+  // Without an entry point, the organizer checked them in by hand.
+  ...(g.scanned_at && { checkedIn: { at: g.scanned_at.toISOString(), entryId: g.entry_point_id ?? "manual" } }),
+});
+
+/** Everything about these events except their guests. */
+async function describe(db: Runner, rows: EventRow[]): Promise<EventWork[]> {
   const ids = rows.map((row) => row.id);
-  const [guests, discounts, entries, payouts] = await Promise.all([
-    many<{ event_id: string; id: string; reference: string; holder_name: string; holder_email: string; ticket_type_id: string; created_at: Date; paid: number; scanned_at: Date | null; entry_point_id: string | null }>(
-      db, `select t.event_id, t.id, o.reference, t.holder_name, t.holder_email, t.ticket_type_id, t.created_at, t.paid, a.scanned_at, a.entry_point_id
-           from tickets t join orders o on o.id = t.order_id left join admissions a on a.ticket_id = t.id where t.event_id = any($1) order by t.created_at desc, t.id`, [ids]),
+  const [discounts, entries, payouts, activity, clock] = await Promise.all([
     many<{ event_id: string; id: string; code: string; ticket_type_id: string; percent_off: number; quantity: number; used: number; starts_at: Date; ends_at: Date }>(db, "select * from discounts where event_id = any($1) order by code", [ids]),
-    many<{ event_id: string; id: string; name: string; status: "active" | "paused" | "closed"; opened_at: Date; closes_at: Date | null; types: string[] }>(
-      db, "select p.*, array(select ticket_type_id::text from entry_point_types where entry_point_id = p.id) as types from entry_points p where event_id = any($1) order by name", [ids]),
+    many<{ event_id: string; id: string; name: string; description: string; hours: number | null; status: "active" | "paused" | "closed"; opened_at: Date; types: string[]; staff: number }>(
+      db,
+      `select p.*, array(select ticket_type_id::text from entry_point_types where entry_point_id = p.id) as types,
+         (select count(*)::int from door_devices where entry_point_id = p.id and revoked_at is null) as staff
+       from entry_points p where event_id = any($1) and removed_at is null order by lower(name)`, [ids]),
     many<{ event_id: string; reference: string; amount: number; fee: number; status: string; reason: string | null; created_at: Date; settled_at: Date | null; account: string; bank_name: string; last4: string; account_name: string }>(
       db, "select p.*, b.id as account, b.bank_name, b.last4, b.account_name from payouts p join bank_accounts b on b.id = p.bank_account_id where p.event_id = any($1) order by p.created_at desc", [ids]),
+    many<{ event_id: string; id: number; text: string; detail: string; at: Date }>(
+      db, "select a.* from unnest($1::uuid[]) as e (id) cross join lateral (select * from activity where event_id = e.id order by id desc limit 10) a order by a.id desc", [ids]),
+    one<{ now: Date }>(db, "select now() as now"),
   ]);
   const of = <T extends { event_id: string }>(list: T[], id: string) => list.filter((item) => item.event_id === id);
   return rows.map((row) => ({
     event: { ...toEvent(row), link: row.details.link },
     own: false,
-    tickets: row.types.map((type) => ({ id: type.id, name: type.name, price: type.price / 100, total: type.total, startsAt: type.sales_start, endsAt: type.sales_end, active: type.active, limit: type.per_person, description: "" })),
-    guests: of(guests, row.id).map((g) => ({ id: g.id, order: g.reference, name: g.holder_name, email: g.holder_email, ticketId: g.ticket_type_id, registeredAt: g.created_at.toISOString(), paid: g.paid / 100, ...(g.scanned_at && { checkedIn: { at: g.scanned_at.toISOString(), entryId: g.entry_point_id! } }) })),
+    tickets: row.types.map((type) => ({ id: type.id, name: type.name, price: type.price / 100, total: type.total, startsAt: type.sales_start, endsAt: type.sales_end, active: type.active, limit: type.per_person, description: type.description })),
     discounts: of(discounts, row.id).map((d) => ({ id: d.id, code: d.code, ticketId: d.ticket_type_id, percentOff: d.percent_off, quantity: d.quantity, used: d.used, startsAt: d.starts_at.toISOString(), endsAt: d.ends_at.toISOString() })),
-    entries: of(entries, row.id).map((e) => ({ id: e.id, name: e.name, description: "", ticketIds: e.types, status: e.status, hours: e.closes_at ? Math.round((e.closes_at.getTime() - e.opened_at.getTime()) / 3_600_000) : null, openedAt: e.opened_at.toISOString() })),
-    activity: [],
-    payouts: of(payouts, row.id).map((p) => ({ id: p.reference, amount: p.amount / 100, fee: p.fee / 100, account: { id: p.account, bank: p.bank_name, last4: p.last4, name: p.account_name }, status: p.status === "sending" ? ("pending" as const) : (p.status as "paid"), requestedAt: p.created_at.toISOString(), settledAt: p.settled_at?.toISOString(), reason: p.reason ?? undefined })),
-    views: {}, muted: [], salesPaused: row.sales_paused,
-    ...(row.cancelled_at && { cancelled: { reason: row.cancel_reason ?? "", at: row.cancelled_at.toISOString() } }),
+    entries: of(entries, row.id).map((e) => ({ id: e.id, name: e.name, description: e.description, ticketIds: e.types, status: e.status, hours: e.hours, openedAt: e.opened_at.toISOString(), staff: e.staff })),
+    activity: of(activity, row.id).map((a) => ({ id: String(a.id), text: a.text, detail: a.detail, at: a.at.toISOString() })),
+    payouts: of(payouts, row.id).map((p) => ({
+      id: p.reference, amount: p.amount / 100, fee: p.fee / 100, account: { id: p.account, bank: p.bank_name, last4: p.last4, name: p.account_name },
+      status: p.status === "sending" ? ("pending" as const) : (p.status as "paid"), sent: p.status === "sending" || undefined, requestedAt: p.created_at.toISOString(), settledAt: p.settled_at?.toISOString(), reason: p.reason ?? undefined,
+    })),
+    views: {}, muted: [], salesPaused: row.sales_paused, at: clock!.now.toISOString(),
+    // Always present, so a change also clears what it should.
+    cancelled: row.cancelled_at ? { reason: row.cancel_reason ?? "", at: row.cancelled_at.toISOString() } : undefined,
   }));
+}
+
+/** All of a person's events with their guests and doors, in the shape the workspace uses. */
+export async function loadWorkspace(db: Db, userId: string): Promise<WorkspaceEvent[]> {
+  const rows = await many<EventRow>(db, `${select} where e.organization_id in (select organization_id from members where user_id = $1) order by e.created_at desc limit 100`, [userId]);
+  // The events first: their time is where the next look for changes starts, so nothing in between is missed.
+  const events = await describe(db, rows);
+  const guests = await many<GuestRow>(db, `${guestSql} where t.event_id = any($1) order by t.created_at desc, t.id`, [rows.map((row) => row.id)]);
+  const lists = new Map<string, Guest[]>(rows.map((row) => [row.id, []]));
+  for (const guest of guests) lists.get(guest.event_id)!.push(toGuest(guest));
+  return events.map((work, i) => ({ ...work, guests: lists.get(rows[i].id)! }));
+}
+
+/** One event as it is now, with only the guests who joined, came in or went out since `since`. */
+export async function eventChanges(db: Db, eventId: string, since?: string): Promise<EventChanges> {
+  const from = "coalesce($2::timestamptz, now()) - interval '20 seconds'";
+  const [work] = await describe(db, await many<EventRow>(db, `${select} where e.id = $1`, [eventId]));
+  const [guests, out] = await Promise.all([
+    many<GuestRow>(
+      db,
+      `${guestSql} where t.id in (
+         select id from tickets where event_id = $1 and updated_at > ${from}
+         union select ticket_id from admissions where event_id = $1 and received_at > ${from})`, [eventId, since ?? null]),
+    many<{ ticket_id: string }>(
+      db, `select ticket_id from undone_admissions u where event_id = $1 and at > ${from} and not exists (select 1 from admissions a where a.ticket_id = u.ticket_id)`, [eventId, since ?? null]),
+  ]);
+  return { work, guests: guests.map(toGuest), out: out.map((row) => row.ticket_id) };
 }

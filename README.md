@@ -80,11 +80,12 @@ Full marketing pages, create-event flow, organizer dashboard, payouts, check-in 
 
 ## Backend
 
-The website runs on sample data until `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, `TICKET_SECRET`, `RESEND_API_KEY` and `MAIL_FROM` are all set and the site is built again. `src/lib/live.ts` is the switch. Real accounts, publishing, public event pages, checkout, tickets and ticket emails then turn on together. Changes made inside the workspace are not saved yet.
+The website runs on sample data until `DATABASE_URL`, `PAYSTACK_SECRET_KEY`, `TICKET_SECRET`, `RESEND_API_KEY` and `MAIL_FROM` are all set and the site is built again. `src/lib/live.ts` is the switch. Real accounts, publishing, public event pages, checkout, tickets, emails, the workspace, payouts and the scanner then turn on together.
 
 - `db/migrations` is the database. Each production build on Vercel runs new files first; elsewhere use `npm run db:migrate`. Never edit one that has already run.
-- `src/server` holds the rules, one file per subject: `accounts`, `events`, `images`, `mail`, `limits`, `orders`, `refunds`, `payouts`, `webhooks`, `jobs`, `door`. `src/app/api` only passes requests to them.
-- `src/lib/door.ts` is what a door phone decides by itself, with or without internet.
+- `src/server` holds the rules, one file per subject: `accounts`, `events`, `images`, `mail`, `limits`, `orders`, `refunds`, `payouts`, `banks`, `webhooks`, `jobs`, `door`. `manage` makes every change an organizer asks for and checks their role. `src/app/api` only passes requests to them.
+- `src/lib/door.ts` is what a door phone decides by itself, with or without internet, and `src/hooks/useDoor.ts` connects it to the page. A staff link (`/scan/[event]#code`) works on 10 phones without an account. `public/scan-worker.js` lets the page open without internet once it has been opened with it.
+- Money: organizers withdraw only after the event has ended, a withdrawal waits an hour so it can be cancelled, a bank account needs an emailed code, and a cancelled event refunds ticket prices without the service fee (`cancelEvent` in `src/server/refunds.ts` can include it).
 - Refunds, transfers, emails and expired holds are handled once a minute while people use the site (`src/server/upkeep.ts`). A timer can also call `GET /api/jobs` with `Authorization: Bearer $CRON_SECRET`; add one before big events.
 - `TEST_DATABASE_URL=postgres://... npm test` runs the database tests; without it they are skipped.
 - `npm run load:door -- http://localhost:3000` sends 20 events of 2,000 guests through the doors of a local test database.

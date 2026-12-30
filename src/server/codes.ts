@@ -18,8 +18,6 @@ function random(length: number): string {
 export const newTicketId = () => `CNV-${random(4)}-${random(4)}`;
 /** Order, refund and payout references. Paystack wants at least 16 characters. */
 export const newReference = (kind: "ORD" | "RFD" | "PAY") => `${kind}-${random(16)}`;
-/** A one-time code an organizer reads out to connect a phone to a door. */
-export const newPairCode = () => random(8);
 export const newToken = () => randomBytes(32).toString("base64url");
 
 export const sha256 = (text: string) => createHash("sha256").update(text).digest();

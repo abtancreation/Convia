@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useAppSelector } from "@/hooks/store";
+import { useLiveEvent } from "@/hooks/useLiveEvent";
 import { WorkContext } from "@/hooks/useWork";
 
 export const sections: { id: string; label: string; Icon: Icon }[] = [
@@ -29,6 +30,7 @@ export function EventFrame({ children }: { children: ReactNode }) {
   const { slug } = useParams<{ slug: string }>();
   const current = usePathname().split("/")[3] ?? "";
   const work = useAppSelector((state) => state.workspace.events.find((item) => item.event.slug === slug));
+  useLiveEvent(work);
 
   if (!work) {
     return (

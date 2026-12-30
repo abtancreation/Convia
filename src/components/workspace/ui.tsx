@@ -46,7 +46,7 @@ export const small = "flex h-9 shrink-0 cursor-pointer items-center justify-cent
 export const smallWhite = `${small} bg-white text-brand hover:bg-brand-50`;
 export const smallBrand = `${small} bg-brand text-white hover:bg-brand-800`;
 export const smallBlack = `${small} bg-black text-white hover:bg-[#333]`;
-export const wide = "flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-base font-medium transition";
+export const wide = "flex h-12 w-full cursor-pointer disabled:cursor-wait disabled:opacity-60 items-center justify-center gap-2 rounded-full px-6 text-base font-medium transition";
 export const wideBrand = `${wide} bg-brand text-white hover:bg-brand-800`;
 export const wideSoft = `${wide} bg-brand-50 text-brand hover:bg-brand-200`;
 export const card = "rounded-2xl bg-white p-6";
@@ -65,8 +65,13 @@ export function PageHeader({ title, back, children }: { title: string; back?: { 
   );
 }
 
-export function copyText(text: string, done: string) {
-  navigator.clipboard.writeText(text).then(() => toast.success(done), () => toast.error("We couldn’t copy that. Press and hold the link instead."));
+/** Copies text. A link that is still being made can be passed as a promise, because browsers only allow copying right after a tap. */
+export function copyText(text: string | Promise<string>, done: string) {
+  const copied =
+    typeof text === "string" ? navigator.clipboard.writeText(text)
+    : typeof ClipboardItem === "undefined" ? text.then((ready) => navigator.clipboard.writeText(ready))
+    : navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((ready) => new Blob([ready], { type: "text/plain" })) })]);
+  return copied.then(() => { toast.success(done); }, () => { toast.error("We couldn’t copy that. Please try again."); });
 }
 
 export const previewPath = (work: WorkspaceEvent) => `/preview/${work.event.slug}`;

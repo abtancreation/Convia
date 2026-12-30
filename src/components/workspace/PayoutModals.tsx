@@ -1,16 +1,20 @@
 "use client";
 
+import type { UnknownAction } from "@reduxjs/toolkit";
 import { DocumentDownload, Trash } from "iconsax-reactjs";
 import Image from "next/image";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { PreviewNote } from "@/components/PreviewNote";
 import { digits, grouped, Select, Text } from "@/components/ui/light-form";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
+import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
 import { formatEventDate } from "@/lib/dates";
 import { printTable } from "@/lib/download";
+import { live } from "@/lib/live";
 import { balance, banks, maskAccount, nextPayoutId, PAYOUT_HOURS, payoutStatus, transferFee, withdrawProblem } from "@/lib/payouts";
+import { confirmAccount, listBanks, removeAccount, saveSchedule, startAccount } from "@/services/workspaceService";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { BankAccount, Payout, PayoutSchedule, PayoutStatus } from "@/types";
 import { Chip, type ChipTone, Modal, smallBrand, wideBrand, wideSoft } from "./ui";
@@ -27,7 +31,7 @@ const AccountTile = ({ account }: { account: BankAccount }) => <Tile label="Bank
 /** Amount, then a check of the fee, then the request itself. */
 export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: { amount?: number; onClose: () => void; onView: (id: string) => void; onAddAccount: () => void }) {
   const { work, now, slug } = useWork();
-  const dispatch = useAppDispatch();
+  const { save, busy } = useChange();
   const accounts = useAppSelector((state) => state.workspace.accounts);
   const { available } = balance(work, now);
   const [step, setStep] = useState<"amount" | "confirm" | "done">("amount");
@@ -54,10 +58,18 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
     setError(problem);
     if (!problem) setStep("confirm");
   }
-  function confirm() {
+  async function confirm() {
     const next = nextPayoutId(work.payouts);
-    dispatch(workspaceActions.payoutRequested({ slug, payout: { id: next, amount, fee, account: account!, status: "pending", requestedAt: new Date().toISOString() } }));
-    setId(next);
+    const failed = await save(
+      { do: "payout.request", amount, accountId },
+      workspaceActions.payoutRequested({ slug, payout: { id: next, amount, fee, account: account!, status: "pending", requestedAt: new Date().toISOString() } }),
+    );
+    if (failed) {
+      setError(failed);
+      setStep("amount");
+      return;
+    }
+    if (!live) setId(next);
     setStep("done");
   }
   const arrival = <Tile label="Estimated arrival">{PAYOUT_HOURS} hours</Tile>;
@@ -68,8 +80,9 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
       <Modal key="done" title="Withdrawal Requested" intro={`Your withdrawal of ${naira(amount)} has been submitted.`} onClose={onClose}>
         <Image src="/events/logo-purple.svg" alt="" width={189} height={57} unoptimized className="mx-auto mb-8 size-24 object-cover object-left" />
         <div className="grid grid-cols-2 gap-4"><AccountTile account={account} />{arrival}</div>
-        <div className="mt-4"><PreviewNote always>Preview: no money moves until payouts are connected.</PreviewNote></div>
-        <div className="mt-8 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Close</button><button type="button" className={wideBrand} onClick={() => onView(id)}>View Payout</button></div>
+        <div className="mt-4"><PreviewNote>Preview: no money moves until payouts are connected.</PreviewNote></div>
+        {live && <p className="mt-4 text-sm leading-tight font-light">The money leaves in about an hour. Until then you can cancel, and we’ve emailed you in case this wasn’t you.</p>}
+        <div className="mt-8 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Close</button><button type="button" className={wideBrand} onClick={() => onView(id || work.payouts[0].id)}>View Payout</button></div>
       </Modal>
     );
   }
@@ -84,7 +97,7 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
         </dl>
         <p className="mt-2 text-sm font-light text-[#5c5c5c]">The bank transfer fee, with stamp duty from ₦10,000 up.</p>
         <div className="mt-6 grid grid-cols-2 gap-4"><AccountTile account={account} />{arrival}</div>
-        <div className="mt-8 grid grid-cols-[2fr_3fr] gap-4"><button type="button" className={wideSoft} onClick={() => setStep("amount")}>Go Back</button><button type="button" className={wideBrand} onClick={confirm} aria-label="Confirm Withdrawal">Confirm</button></div>
+        <div className="mt-8 grid grid-cols-[2fr_3fr] gap-4"><button type="button" className={wideSoft} onClick={() => setStep("amount")}>Go Back</button><button type="button" disabled={busy} className={wideBrand} onClick={confirm} aria-label="Confirm Withdrawal">{busy ? "Sending…" : "Confirm"}</button></div>
       </Modal>
     );
   }
@@ -92,10 +105,10 @@ export function WithdrawModal({ amount: start, onClose, onView, onAddAccount }: 
     <Modal key="amount" title="Withdraw Funds" onClose={onClose}>
       <form onSubmit={check}>
         <div className="rounded-lg bg-green-tint p-4"><p className="leading-none text-[#0a7a3c]">Available to Withdraw</p><p className="mt-4 text-[2rem] leading-none font-semibold">{naira(available)}</p></div>
-        <label className="mt-8 block">
+        <div className="mt-8">
           <span className="mb-3 flex items-center justify-between leading-none">Amount<button type="button" className="-my-2 cursor-pointer py-2 text-sm font-medium text-brand" onClick={() => setText(String(available))}>Withdraw all</button></span>
           <span className={`${big} focus-within:border-brand`}><span aria-hidden className="text-[#7a7a7a]">₦</span><input inputMode="numeric" aria-label="Amount" autoComplete="off" value={grouped(text)} onChange={(event) => { setText(digits(event.target.value)); setError(""); }} placeholder="0" className="w-full min-w-0 bg-transparent outline-none placeholder:text-[#8c8c8c]" /></span>
-        </label>
+        </div>
         {error && <p role="alert" className={`mt-3 ${errorText}`}>{error}</p>}
         {accounts.length > 1 && (
           <div className="mt-6"><Select label="Send to" value={accountId} onText={setAccountId}>{accounts.map((item) => <option key={item.id} value={item.id}>{maskAccount(item)}</option>)}</Select></div>
@@ -154,7 +167,7 @@ export function PayoutModal({ payout, onClose, onRetry, onReview }: { payout: Pa
         </ol>
       </section>
       {status === "paid" && (
-        <button type="button" className={`${wideBrand} mt-8`} onClick={() => printTable(`Convia payout receipt ${payout.id}`, [["Payout", payout.id], ["Event", work.event.title], ...rows, ["Account name", payout.account.name], ["Note", "Sample receipt. No money was moved."]])}>
+        <button type="button" className={`${wideBrand} mt-8`} onClick={() => printTable(`Convia payout receipt ${payout.id}`, [["Payout", payout.id], ["Event", work.event.title], ...rows, ["Account name", payout.account.name], ...(live ? [] : [["Note", "Sample receipt. No money was moved."] as [string, string]])])}>
           <DocumentDownload size="1.25rem" /> Download Receipt
         </button>
       )}
@@ -162,8 +175,81 @@ export function PayoutModal({ payout, onClose, onRetry, onReview }: { payout: Pa
   );
 }
 
-/** Adds a bank account. Changing one also asks for a code, because that is how payouts get stolen. */
-export function BankModal({ account, onClose }: { account?: BankAccount; onClose: () => void }) {
+/** Adds or changes a real bank account. The bank tells us the name, and an emailed code proves it's the owner. */
+function RealBankModal({ account, onClose }: { account?: BankAccount; onClose: () => void }) {
+  const dispatch = useAppDispatch();
+  const email = useAppSelector((state) => state.organizer.user?.email);
+  const [list, setList] = useState<{ code: string; name: string }[]>([]);
+  const [number, setNumber] = useState("");
+  const [bank, setBank] = useState("");
+  const [check, setCheck] = useState<{ id: string; name: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const title = account ? "Edit Bank Account" : "Add Bank Account";
+
+  useEffect(() => {
+    let active = true;
+    listBanks().then((banks) => active && setList(banks), () => active && setError("We couldn’t load the list of banks. Close this and try again."));
+    return () => { active = false; };
+  }, []);
+
+  const run = (work: () => Promise<void>) => async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const start = run(async () => {
+    if (!/^\d{10}$/.test(number)) throw new Error("A Nigerian account number has 10 digits.");
+    setCheck(await startAccount(number, bank, account?.id));
+  });
+  const confirm = run(async () => {
+    dispatch(workspaceActions.moneySet(await confirmAccount(check!.id, code)));
+    toast.success(account ? "Bank account updated" : "Bank account added");
+    onClose();
+  });
+  const buttons = (label: string) => <div className="mt-2 grid grid-cols-2 gap-4"><button type="button" className={wideSoft} onClick={onClose}>Cancel</button><button type="submit" disabled={busy} className={wideBrand}>{busy ? "Checking…" : label}</button></div>;
+
+  if (check) {
+    return (
+      <Modal key="code" title={title} intro="For your security, verify it’s you before we send money here." onClose={onClose}>
+        <form onSubmit={confirm} className="flex flex-col gap-6">
+          <Tile label="Account name at the bank">{check.name}<span className="block font-light">{list.find((item) => item.code === bank)?.name} •••• {number.slice(-4)}</span></Tile>
+          <p className="font-light">Not the right name? Cancel and check the number. If it is right, type the code we sent to <strong className="font-medium break-words">{email}</strong>.</p>
+          <Text label="Enter verification code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} placeholder="123456" onText={(text) => { setCode(text.replace(/\D/g, "")); setError(""); }} />
+          {error && <p role="alert" className={errorText}>{error}</p>}
+          {buttons("Confirm")}
+        </form>
+      </Modal>
+    );
+  }
+  return (
+    <Modal key="details" title={title} intro="Where your ticket money should be sent." onClose={onClose}>
+      <form onSubmit={start} className="flex flex-col gap-6">
+        <Text label="Account Number" inputMode="numeric" autoComplete="off" maxLength={10} value={number} placeholder={account ? `•••• •• ${account.last4}` : "0123456789"} onText={(text) => { setNumber(text.replace(/\D/g, "")); setError(""); }} />
+        <Select label="Bank" value={bank} onText={setBank}>
+          <option value="" disabled>{list.length ? "Select bank" : "Loading banks…"}</option>
+          {list.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+        </Select>
+        <p className="text-sm font-light">We only keep the last 4 digits.</p>
+        {error && <p role="alert" className={errorText}>{error}</p>}
+        {buttons("Continue")}
+      </form>
+    </Modal>
+  );
+}
+
+export const BankModal = (props: { account?: BankAccount; onClose: () => void }) => (live ? <RealBankModal {...props} /> : <SampleBankModal {...props} />);
+
+/** The sample version. Adds a bank account. Changing one also asks for a code, because that is how payouts get stolen. */
+function SampleBankModal({ account, onClose }: { account?: BankAccount; onClose: () => void }) {
   const dispatch = useAppDispatch();
   const accounts = useAppSelector((state) => state.workspace.accounts);
   const user = useAppSelector((state) => state.organizer.user);
@@ -231,7 +317,7 @@ export function BankModal({ account, onClose }: { account?: BankAccount; onClose
 
 const schedules: [PayoutSchedule, string, string][] = [
   ["manual", "Manual", "Withdraw whenever funds are available."],
-  ["automatic", "Automatic", "Automatically transfer available funds."],
+  ["automatic", "Automatic", live ? "Sent to your first account after your event ends." : "Automatically transfer available funds."],
 ];
 
 export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () => void; onEdit: (account: BankAccount) => void; onAdd: () => void }) {
@@ -239,6 +325,33 @@ export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () =>
   const { accounts, schedule } = useAppSelector((state) => state.workspace);
   const name = useId();
   const [choice, setChoice] = useState(schedule);
+  const [busy, setBusy] = useState(false);
+
+  /** Changes it at the backend first. True when that worked. */
+  async function change(work: () => ReturnType<typeof saveSchedule>, sample: UnknownAction): Promise<boolean> {
+    if (!live) {
+      dispatch(sample);
+      return true;
+    }
+    setBusy(true);
+    try {
+      dispatch(workspaceActions.moneySet(await work()));
+      return true;
+    } catch (problem) {
+      toast.error((problem as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove(id: string) {
+    if (await change(() => removeAccount(id), workspaceActions.accountRemoved(id))) toast.success("Bank account removed");
+  }
+  async function save() {
+    if (!(await change(() => saveSchedule(choice), workspaceActions.scheduleSet(choice)))) return;
+    toast.success("Payout settings saved");
+    onClose();
+  }
 
   return (
     <Modal title="Payout Settings" intro="Add, manage or remove accounts." onClose={onClose}>
@@ -247,7 +360,7 @@ export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () =>
           <li key={account.id} className="rounded-lg bg-panel p-4">
             <div className="flex items-start justify-between gap-4">
               <p className="leading-tight font-medium"><span className="mb-2 block text-sm font-light text-[#5c5c5c]">Bank account</span>{maskAccount(account)}<span className="block">{account.name}</span></p>
-              <button type="button" aria-label={`Remove ${maskAccount(account)}`} onClick={() => { dispatch(workspaceActions.accountRemoved(account.id)); toast.success("Bank account removed"); }} className="-m-2 cursor-pointer p-2 text-[#5c5c5c] hover:text-danger"><Trash size="1.25rem" /></button>
+              <button type="button" aria-label={`Remove ${maskAccount(account)}`} disabled={busy} onClick={() => remove(account.id)} className="-m-2 cursor-pointer p-2 text-[#5c5c5c] hover:text-danger"><Trash size="1.25rem" /></button>
             </div>
             <button type="button" className={`${smallBrand} mt-3 ml-auto`} onClick={() => onEdit(account)}>Edit Bank Account</button>
           </li>
@@ -267,7 +380,7 @@ export function PayoutSettingsModal({ onClose, onEdit, onAdd }: { onClose: () =>
       </fieldset>
       <div className="mt-8 grid grid-cols-2 gap-4">
         <button type="button" className={wideSoft} onClick={onClose}>Cancel</button>
-        <button type="button" className={wideBrand} onClick={() => { dispatch(workspaceActions.scheduleSet(choice)); toast.success("Payout settings saved"); onClose(); }}>Save</button>
+        <button type="button" disabled={busy} className={wideBrand} onClick={save}>{busy ? "Saving…" : "Save"}</button>
       </div>
     </Modal>
   );

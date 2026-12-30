@@ -4,9 +4,9 @@ import { Add, Money, SearchNormal1 } from "iconsax-reactjs";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useAppDispatch } from "@/hooks/store";
+import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
-import { formatShortTime } from "@/lib/dates";
+import { formatEventDate, formatShortTime } from "@/lib/dates";
 import { balance, maskAccount, payoutStatus, timeLeft } from "@/lib/payouts";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { BankAccount, PayoutStatus } from "@/types";
@@ -20,7 +20,7 @@ const green = "cursor-pointer rounded-full bg-green font-medium text-black trans
 
 export function Payouts() {
   const { work, now, slug, base } = useWork();
-  const dispatch = useAppDispatch();
+  const { save, busy } = useChange();
   const [open, setOpen] = useState<Open>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"" | PayoutStatus>("");
@@ -31,6 +31,12 @@ export function Payouts() {
   const waiting = work.payouts.find((payout) => payoutStatus(payout, now) === "pending");
   const shown = open?.kind === "payout" ? work.payouts.find((payout) => payout.id === open.id) : undefined;
   const none = money.available === 0;
+
+  async function cancel(id: string) {
+    const failed = await save({ do: "payout.cancel", id }, workspaceActions.payoutCancelled({ slug, payoutId: id, at: new Date().toISOString() }));
+    if (failed) toast.error(failed);
+    else toast.success("Withdrawal cancelled. The money is available again.");
+  }
 
   const found = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -74,6 +80,7 @@ export function Payouts() {
         ))}
       </dl>
 
+      {money.later > 0 && <p className="mt-4 rounded-lg bg-white p-4 leading-tight">You can withdraw {naira(money.later)} once your event has ended, on {formatEventDate(work.event.endsAt ?? work.event.startsAt)}. Until then we keep it safe for refunds.</p>}
       {money.owed > 0 && <p role="alert" className="mt-4 rounded-lg bg-[#fdeceb] p-4 leading-tight text-[#b3261e]">You already withdrew {naira(money.owed)} that is needed for refunds. Convia will ask you to pay it back.</p>}
 
       <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-6">
@@ -85,7 +92,7 @@ export function Payouts() {
               <p className="text-sm leading-tight font-medium"><span className="mb-1 block text-xs font-light max-lg:hidden">Designated Account</span>{maskAccount(waiting.account)}<span className="max-lg:hidden"><br />{waiting.account.name}</span></p>
               <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-end">
                 <p className="text-sm tabular-nums">{timeLeft(waiting, now)} left</p>
-                <button type="button" className={smallWhite} onClick={() => { dispatch(workspaceActions.payoutCancelled({ slug, payoutId: waiting.id, at: new Date().toISOString() })); toast.success("Withdrawal cancelled. The money is available again."); }}>Cancel Withdrawal</button>
+                {waiting.sent ? <span className="text-sm font-light">On its way to your bank</span> : <button type="button" disabled={busy} className={smallWhite} onClick={() => cancel(waiting.id)}>Cancel Withdrawal</button>}
               </div>
             </section>
           )}

@@ -180,6 +180,8 @@ export type Payout = {
   status: PayoutStatus;
   requestedAt: string;
   settledAt?: string;
+  /** Already handed to the bank, so it can't be cancelled. */
+  sent?: boolean;
   /** Why a payout failed. */
   reason?: string;
 };
@@ -203,6 +205,13 @@ export type WorkspaceEvent = {
   muted: string[];
   salesPaused: boolean;
   cancelled?: { reason: string; at: string };
+  /** When the backend read this, so the next look only asks for what changed. */
+  at?: string;
 };
+
+/** An event without its guest list, which can be long. */
+export type EventWork = Omit<WorkspaceEvent, "guests">;
+/** What the backend answers after a change: the event as it is now, and the guests that changed. */
+export type EventChanges = { work: EventWork; guests: Guest[]; /** Tickets whose check-in was undone. */ out: string[]; /** A new staff link, when one was asked for. */ link?: string };
 
 export type Workspace = { events: WorkspaceEvent[]; accounts: BankAccount[]; schedule: PayoutSchedule };

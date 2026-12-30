@@ -1,3 +1,4 @@
+import { live } from "./live";
 import type { BankAccount, Payout, PayoutStatus, WorkspaceEvent } from "../types";
 
 const HOUR = 3_600_000;
@@ -6,7 +7,7 @@ export const PAYOUT_HOURS = 24;
 
 /**
  * What Paystack charges to send money to a Nigerian bank: ₦10, ₦25 or ₦50, plus ₦50 stamp
- * duty from ₦10,000 up (checked December 2026). The backend must work out the real fee.
+ * duty from ₦10,000 up (checked December 2026). The backend uses this too.
  */
 export function transferFee(amount: number): number {
   const fee = amount <= 5000 ? 10 : amount <= 50000 ? 25 : 50;
@@ -17,7 +18,7 @@ const time = (iso: string) => new Date(iso).getTime();
 
 /** The sample settles a pending payout by itself once its time is up. */
 export function payoutStatus(payout: Payout, now: number): PayoutStatus {
-  return payout.status === "pending" && now >= time(payout.requestedAt) + PAYOUT_HOURS * HOUR ? "paid" : payout.status;
+  return !live && payout.status === "pending" && now >= time(payout.requestedAt) + PAYOUT_HOURS * HOUR ? "paid" : payout.status;
 }
 
 /** Hours and minutes until a payout should arrive: "23 h 58 m". */
@@ -35,7 +36,9 @@ export function balance(work: WorkspaceEvent, now: number) {
   const paidOut = total("paid");
   const net = sales - refunds;
   const rest = net - processing - paidOut;
-  return { sales, refunds, net, processing, paidOut, available: Math.max(0, rest), /** Already withdrawn, but needed for refunds. */ owed: Math.max(0, -rest) };
+  // Real money stays until the event is over, in case buyers need refunds.
+  const waiting = live && !work.cancelled && now < time(work.event.endsAt ?? work.event.startsAt);
+  return { sales, refunds, net, processing, paidOut, /** Earned, but not yours to withdraw before the event has ended. */ later: waiting ? Math.max(0, rest) : 0, available: waiting ? 0 : Math.max(0, rest), /** Already withdrawn, but needed for refunds. */ owed: Math.max(0, -rest) };
 }
 
 /** Why an amount can't be withdrawn, or null when it can. */

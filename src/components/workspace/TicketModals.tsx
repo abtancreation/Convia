@@ -4,7 +4,7 @@ import { InfoCircle } from "iconsax-reactjs";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { digits, grouped, Select, Text, Toggle, When } from "@/components/ui/light-form";
-import { useAppDispatch } from "@/hooks/store";
+import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
 import { fromParts, toParts } from "@/lib/dates";
 import { formatNaira } from "@/lib/money";
@@ -14,6 +14,8 @@ import type { Discount } from "@/types";
 import { Bar, barTones, Modal, wideBrand } from "./ui";
 
 const newId = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`;
+/** `now` is rounded up to the next minute. Starting a minute earlier means on sale as soon as it is saved. */
+const justNow = (now: number) => new Date(now - 60_000).toISOString();
 const errorText = "text-base leading-tight font-medium text-danger";
 
 type Dates = { startDate: string; startTime: string; endDate: string; endTime: string };
@@ -49,7 +51,7 @@ const currency = <span className="pr-4 text-lg font-light text-[#6b6b6b]">NGN</s
 /** Creates a ticket type, or edits the one it is given. */
 export function TicketModal({ ticket, onClose }: { ticket?: TicketRow; onClose: () => void }) {
   const { work, now, slug } = useWork();
-  const dispatch = useAppDispatch();
+  const { save: send, busy } = useChange();
   const sold = ticket?.sold ?? 0;
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -61,13 +63,13 @@ export function TicketModal({ ticket, onClose }: { ticket?: TicketRow; onClose: 
     limit: ticket?.limit ? String(ticket.limit) : "5",
     description: ticket?.description ?? "",
     active: ticket?.active ?? true,
-    ...datesFrom(ticket?.startsAt ?? new Date(now).toISOString(), ticket?.endsAt ?? work.event.salesEndAt),
+    ...datesFrom(ticket?.startsAt ?? justNow(now), ticket?.endsAt ?? work.event.salesEndAt),
   });
   const change = (next: Partial<typeof form>) => setForm((current) => ({ ...current, ...next }));
   const total = Number(form.total);
   const tooFew = Boolean(ticket) && form.total !== "" && total < sold;
 
-  function save(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault();
     const name = form.name.trim();
     const startsAt = fromParts(form.startDate, form.startTime);
@@ -85,7 +87,9 @@ export function TicketModal({ ticket, onClose }: { ticket?: TicketRow; onClose: 
       "";
     setError(problem);
     if (problem) return;
-    dispatch(workspaceActions.ticketSaved({ slug, at: new Date().toISOString(), ticket: { id: ticket?.id ?? newId(name), name, price, total, startsAt, endsAt, active: form.active, limit, description: form.description.trim() } }));
+    const next = { name, price, total, startsAt, endsAt, active: form.active, limit, description: form.description.trim() };
+    const failed = await send({ do: "ticket.save", id: ticket?.id, ...next }, workspaceActions.ticketSaved({ slug, at: new Date().toISOString(), ticket: { id: ticket?.id ?? newId(name), ...next } }));
+    if (failed) return setError(failed);
     toast.success(ticket ? "Changes saved" : `${name} ticket created`);
     onClose();
   }
@@ -127,7 +131,7 @@ export function TicketModal({ ticket, onClose }: { ticket?: TicketRow; onClose: 
         </div>
         <Text label="Ticket Description (optional)" required={false} value={form.description} maxLength={160} placeholder="Access to all general sessions." onText={(description) => change({ description })} />
         {error && <p role="alert" className={errorText}>{error}</p>}
-        <button type="submit" className={`${wideBrand} mt-2`}>{ticket ? "Save Changes" : "Create Ticket"}</button>
+        <button type="submit" disabled={busy} className={`${wideBrand} mt-2`}>{busy ? "Saving…" : ticket ? "Save Changes" : "Create Ticket"}</button>
       </form>
     </Modal>
   );
@@ -136,7 +140,7 @@ export function TicketModal({ ticket, onClose }: { ticket?: TicketRow; onClose: 
 /** Creates a discount code for one paid ticket type, or edits the one it is given. */
 export function DiscountModal({ discount, onClose }: { discount?: Discount; onClose: () => void }) {
   const { work, now, slug, summary } = useWork();
-  const dispatch = useAppDispatch();
+  const { save: send, busy } = useChange();
   const paid = summary.rows.filter((row) => row.price > 0);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -144,13 +148,13 @@ export function DiscountModal({ discount, onClose }: { discount?: Discount; onCl
     code: discount?.code ?? "",
     quantity: discount ? String(discount.quantity) : "",
     percentOff: discount ? String(discount.percentOff) : "",
-    ...datesFrom(discount?.startsAt ?? new Date(now).toISOString(), discount?.endsAt ?? work.event.salesEndAt),
+    ...datesFrom(discount?.startsAt ?? justNow(now), discount?.endsAt ?? work.event.salesEndAt),
   });
   const change = (next: Partial<typeof form>) => setForm((current) => ({ ...current, ...next }));
   const price = paid.find((row) => row.id === form.ticketId)?.price ?? 0;
   const percentOff = Number(form.percentOff);
 
-  function save(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault();
     const startsAt = fromParts(form.startDate, form.startTime);
     const endsAt = fromParts(form.endDate, form.endTime);
@@ -166,7 +170,9 @@ export function DiscountModal({ discount, onClose }: { discount?: Discount; onCl
       "";
     setError(problem);
     if (problem) return;
-    dispatch(workspaceActions.discountSaved({ slug, at: new Date().toISOString(), discount: { id: discount?.id ?? newId(form.code), code: form.code, ticketId: form.ticketId, percentOff, quantity, used, startsAt, endsAt } }));
+    const next = { code: form.code, ticketId: form.ticketId, percentOff, quantity, startsAt, endsAt };
+    const failed = await send({ do: "discount.save", id: discount?.id, ...next }, workspaceActions.discountSaved({ slug, at: new Date().toISOString(), discount: { id: discount?.id ?? newId(form.code), used, ...next } }));
+    if (failed) return setError(failed);
     toast.success(discount ? "Changes saved" : `${form.code} created`);
     onClose();
   }
@@ -195,7 +201,7 @@ export function DiscountModal({ discount, onClose }: { discount?: Discount; onCl
         </div>
         <DateRange kind="Discount" value={form} change={change} />
         {error && <p role="alert" className={errorText}>{error}</p>}
-        <button type="submit" className={`${wideBrand} mt-2`}>{discount ? "Save Changes" : "Create Discount"}</button>
+        <button type="submit" disabled={busy} className={`${wideBrand} mt-2`}>{busy ? "Saving…" : discount ? "Save Changes" : "Create Discount"}</button>
       </form>
     </Modal>
   );

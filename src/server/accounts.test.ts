@@ -149,6 +149,7 @@ describe.skipIf(!url)("accounts and events with a database", () => {
     const pay: Paystack = {
       async startPayment({ reference }) { return { url: `https://checkout.test/${reference}` }; },
       async findPayment(reference) { return paid ? { reference, amount: paid, status: "success", currency: "NGN", id: "1" } : null; },
+      async banks() { return []; }, async accountName() { return null; }, async saveAccount() { return "RCP_x"; },
       async refund() { return { id: "1" }; }, async transfer() {},
     };
     const buyer = { name: "Tunde Bello", email: newEmail() };

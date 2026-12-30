@@ -5,6 +5,7 @@ import { connect, type Db } from "./db";
 import { SESSION_DAYS, whoIs, type Account } from "./accounts";
 import type { Handlers } from "./jobs";
 import { resend, type Mailer } from "./mail";
+import { emailCancelled, emailPayout } from "./notices";
 import { emailTickets } from "./orders";
 import { sendPayout } from "./payouts";
 import { paystack, type Paystack } from "./paystack";
@@ -37,7 +38,11 @@ export function mailer({ mail }: Backend): Mailer {
 
 /** Work this server can do. Ticket emails wait in line until a sender is connected. */
 export const handlers = ({ db, pay, mail, site }: Backend): Handlers => ({
-  ...(mail && { "email.tickets": ({ order }) => emailTickets(db, mail, order, site) }),
+  ...(mail && {
+    "email.tickets": ({ order }) => emailTickets(db, mail, order, site),
+    "email.cancelled": ({ order }) => emailCancelled(db, mail, order, site),
+    "email.payout": ({ payout }) => emailPayout(db, mail, payout, site),
+  }),
   "refund.send": ({ refund }) => sendRefund(db, pay, refund),
   "payout.send": ({ payout }) => sendPayout(db, pay, payout),
 });

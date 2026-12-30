@@ -18,8 +18,8 @@ export async function queueRefund(t: Tx, { orderId, eventId, amount, reason }: {
  */
 export async function cancelEvent(db: Db, eventId: string, reason: string, withFees: boolean): Promise<{ orders: number; amount: number }> {
   return tx(db, async (t) => {
-    const event = await one(t, "update events set status = 'cancelled', cancelled_at = now(), cancel_reason = $2 where id = $1 and status = 'published' returning id", [eventId, reason]);
-    if (!event) throw new Problem("That event can’t be cancelled.", 409);
+    const event = await one(t, "update events set status = 'cancelled', cancelled_at = now(), cancel_reason = $2 where id = $1 and status = 'published' and ends_at > now() returning id", [eventId, reason]);
+    if (!event) throw new Problem("This event has already ended or was cancelled.", 409);
     await lockMoney(t, eventId);
     await cancelWaitingPayouts(t, eventId);
     await t.query("update entry_points set status = 'closed', changed_at = now() where event_id = $1", [eventId]);
@@ -27,6 +27,7 @@ export async function cancelEvent(db: Db, eventId: string, reason: string, withF
     const orders = await many<{ id: string; net: number; fees: number }>(t, "select id, subtotal - discount as net, fees from orders where event_id = $1 and status = 'paid' order by id for update", [eventId]);
     let amount = 0;
     for (const order of orders) {
+      await addJob(t, "email.cancelled", order.id, { order: order.id });
       if (order.net <= 0) continue;
       const back = order.net + (withFees ? order.fees : 0);
       amount += back;

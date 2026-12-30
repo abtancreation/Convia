@@ -3,13 +3,16 @@
 import { Link21, More, Profile2User, Scan, ScanBarcode } from "iconsax-reactjs";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useAppDispatch } from "@/hooks/store";
+import { toast } from "sonner";
+import { useChange } from "@/hooks/useChange";
+import { useScanLink } from "@/hooks/useScanLink";
 import { useWork } from "@/hooks/useWork";
 import { formatCardTime } from "@/lib/dates";
+import { live } from "@/lib/live";
 import { entryStatus, percent } from "@/lib/workspace";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { EntryPoint } from "@/types";
-import { ConfirmModal, copyScanLink, EntryModal } from "./EntryModals";
+import { ConfirmModal, EntryModal } from "./EntryModals";
 import { Bar, barTones } from "./ui";
 
 const looks = {
@@ -22,7 +25,8 @@ type Props = { entry: EntryPoint; /** On its own page the card doesn't link to i
 
 export function EntryCard({ entry, alone = false, onDeleted }: Props) {
   const { work, now, summary, slug, base } = useWork();
-  const dispatch = useAppDispatch();
+  const { save, busy } = useChange();
+  const { copy } = useScanLink();
   const [menu, setMenu] = useState(false);
   const [open, setOpen] = useState<"edit" | "close" | "delete" | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -38,7 +42,10 @@ export function EntryCard({ entry, alone = false, onDeleted }: Props) {
   const look = looks[status];
   const here = work.guests.filter((guest) => guest.checkedIn?.entryId === entry.id);
   const last = here.reduce((latest, guest) => (guest.checkedIn!.at > latest ? guest.checkedIn!.at : latest), "");
-  const set = (next: "active" | "paused") => dispatch(workspaceActions.entryStatusSet({ slug, entryId: entry.id, status: next, at: new Date().toISOString() }));
+  async function set(next: "active" | "paused") {
+    const failed = await save({ do: "entry.status", id: entry.id, status: next }, workspaceActions.entryStatusSet({ slug, entryId: entry.id, status: next, at: new Date().toISOString() }));
+    if (failed) toast.error(failed);
+  }
   const item = "block h-10 w-full cursor-pointer rounded-lg px-3 text-left hover:bg-panel";
   const pick = (action: () => void) => () => {
     setMenu(false);
@@ -65,7 +72,7 @@ export function EntryCard({ entry, alone = false, onDeleted }: Props) {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-base leading-none font-light">
-        {entry.staff !== undefined && <span className="flex items-center gap-1"><Profile2User size="1rem" /><strong className="font-medium">Staff:</strong> {entry.staff}</span>}
+        {entry.staff !== undefined && <span className="flex items-center gap-1"><Profile2User size="1rem" /><strong className="font-medium">{live ? "Phones:" : "Staff:"}</strong> {entry.staff}</span>}
         <span className="flex items-center gap-1"><ScanBarcode size="1rem" /><strong className="font-medium">Last scan:</strong> {last ? formatCardTime(last) : "None yet"}</span>
         <span className={`flex h-6 items-center rounded-full px-4 text-xs font-medium ${look.chip}`}>{look.label}</span>
       </div>
@@ -74,8 +81,8 @@ export function EntryCard({ entry, alone = false, onDeleted }: Props) {
         <Bar part={here.length} whole={summary.checkedIn} tone={look.bar} />
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <button type="button" disabled={Boolean(work.cancelled)} onClick={() => (status === "active" ? setOpen("close") : set("active"))} className={`h-14 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 rounded-full px-2 text-base font-medium transition ${look.main}`}>{look.action}</button>
-        <button type="button" onClick={() => copyScanLink(slug, entry)} className={`flex h-14 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-base font-medium transition hover:brightness-95 ${look.soft}`}><Link21 size="1.5rem" /> Copy Link</button>
+        <button type="button" disabled={busy || Boolean(work.cancelled)} onClick={() => (status === "active" ? setOpen("close") : set("active"))} className={`h-14 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 rounded-full px-2 text-base font-medium transition ${look.main}`}>{look.action}</button>
+        <button type="button" disabled={Boolean(work.cancelled)} onClick={() => copy(entry)} className={`disabled:opacity-40 flex h-14 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-base font-medium transition hover:brightness-95 ${look.soft}`}><Link21 size="1.5rem" /> Copy Link</button>
       </div>
       {open === "edit" && <EntryModal entry={entry} onClose={() => setOpen(null)} />}
       {(open === "close" || open === "delete") && <ConfirmModal kind={open} entry={entry} count={here.length} onClose={() => setOpen(null)} onDone={open === "delete" ? onDeleted : undefined} />}

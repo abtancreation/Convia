@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { useAppDispatch } from "@/hooks/store";
+import { useChange } from "@/hooks/useChange";
 import { useWork } from "@/hooks/useWork";
 import { formatShortTime } from "@/lib/dates";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
@@ -10,12 +10,21 @@ import { Modal, wideBrand, wideSoft } from "./ui";
 /** One attendee's details, with check-in by hand for people whose code won't scan. */
 export function GuestModal({ guestId, onClose }: { guestId: string; onClose: () => void }) {
   const { work, slug } = useWork();
-  const dispatch = useAppDispatch();
+  const { save, busy } = useChange();
   const guest = work.guests.find((item) => item.id === guestId);
   if (!guest) return null;
 
   const { checkedIn } = guest;
-  const entry = checkedIn && (work.entries.find((item) => item.id === checkedIn.entryId)?.name ?? "the attendee list");
+  const entry = checkedIn && (checkedIn.entryId === "manual" ? "the attendee list" : (work.entries.find((item) => item.id === checkedIn.entryId)?.name ?? "a deleted entry point"));
+  const { name } = guest;
+
+  async function set(inside: boolean) {
+    const failed = inside
+      ? await save({ do: "guest.in", id: guestId }, workspaceActions.guestCheckedIn({ slug, guestId, entryId: "manual", at: new Date().toISOString() }))
+      : await save({ do: "guest.out", id: guestId }, workspaceActions.checkInUndone({ slug, guestId }));
+    if (failed) toast.error(failed);
+    else toast.success(inside ? `${name} checked in` : `${name} is no longer checked in`);
+  }
   const rows = [
     ["Email", guest.email],
     ["Ticket", work.tickets.find((ticket) => ticket.id === guest.ticketId)?.name ?? "—"],
@@ -33,9 +42,9 @@ export function GuestModal({ guestId, onClose }: { guestId: string; onClose: () 
         ))}
       </dl>
       {checkedIn ? (
-        <button type="button" className={`${wideSoft} mt-6`} onClick={() => { dispatch(workspaceActions.checkInUndone({ slug, guestId })); toast.success(`${guest.name} is no longer checked in`); }}>Undo check-in</button>
+        <button type="button" disabled={busy} className={`${wideSoft} mt-6`} onClick={() => set(false)}>Undo check-in</button>
       ) : (
-        <button type="button" className={`${wideBrand} mt-6`} onClick={() => { dispatch(workspaceActions.guestCheckedIn({ slug, guestId, entryId: "manual", at: new Date().toISOString() })); toast.success(`${guest.name} checked in`); }}>Check in</button>
+        <button type="button" disabled={busy} className={`${wideBrand} mt-6`} onClick={() => set(true)}>Check in</button>
       )}
     </Modal>
   );

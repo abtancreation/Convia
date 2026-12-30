@@ -1,25 +1,25 @@
 "use client";
 
-import { Copy } from "iconsax-reactjs";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Select, Text } from "@/components/ui/light-form";
-import { useAppDispatch } from "@/hooks/store";
+import { useChange } from "@/hooks/useChange";
+import { useScanLink } from "@/hooks/useScanLink";
 import { useWork } from "@/hooks/useWork";
 import { slugify } from "@/lib/eventDraft";
 import { workspaceActions } from "@/store/slices/workspaceSlice";
 import type { EntryPoint } from "@/types";
-import { copyText, Modal, wideBrand, wideSoft } from "./ui";
-
-export const scanPath = (slug: string, entryId: string) => `/scan/${slug}?at=${entryId}`;
-export const copyScanLink = (slug: string, entry: EntryPoint) => copyText(`${location.origin}${scanPath(slug, entry.id)}`, `${entry.name} link copied`);
+import { Modal, wideBrand, wideSoft } from "./ui";
 
 /** Creates an entry point, or edits the one it is given. A new one then shows its staff link. */
 export function EntryModal({ entry, onClose }: { entry?: EntryPoint; onClose: () => void }) {
   const { work, slug } = useWork();
-  const dispatch = useAppDispatch();
+  const { save: send, busy } = useChange();
+  const { copy } = useScanLink();
   const [error, setError] = useState("");
-  const [created, setCreated] = useState<EntryPoint | null>(null);
+  /** The name of the one just made. It is looked up in the event, because the backend chooses its id. */
+  const [made, setMade] = useState("");
+  const created = made ? work.entries.find((item) => item.name === made) : undefined;
   const [form, setForm] = useState({
     name: entry?.name ?? "",
     description: entry?.description ?? "General Admission",
@@ -29,7 +29,7 @@ export function EntryModal({ entry, onClose }: { entry?: EntryPoint; onClose: ()
   });
   const change = (next: Partial<typeof form>) => setForm((current) => ({ ...current, ...next }));
 
-  function save(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault();
     const name = form.name.trim();
     const problem =
@@ -50,21 +50,22 @@ export function EntryModal({ entry, onClose }: { entry?: EntryPoint; onClose: ()
       ticketIds: form.some ? form.ticketIds : [],
       hours: form.hours ? Number(form.hours) : null,
     };
-    dispatch(workspaceActions.entrySaved({ slug, entry: saved, at }));
+    const { description, ticketIds, hours } = saved;
+    const failed = await send({ do: "entry.save", id: entry?.id, name, description, ticketIds, hours }, workspaceActions.entrySaved({ slug, entry: saved, at }));
+    if (failed) return setError(failed);
     if (entry) {
       toast.success("Changes saved");
       onClose();
     } else {
-      setCreated(saved);
+      setMade(name);
     }
   }
 
   if (created) {
     return (
       <Modal key="created" title="Entry point created" intro={`Send this link to the staff at ${created.name}.`} onClose={onClose}>
-        <p className="mb-2 leading-none">Scanner link</p>
-        <p className="flex h-14 items-center justify-between gap-3 rounded border border-[#d8d8d8] px-4 font-light"><span className="truncate">{scanPath(slug, created.id)}</span><Copy size="1.25rem" className="shrink-0" /></p>
-        <button type="button" className={`${wideBrand} mt-8`} onClick={() => copyScanLink(slug, created)}>Copy link</button>
+        <p className="rounded bg-panel px-4 py-4 leading-tight font-light">Staff don’t need an account. One link works on up to 10 phones, so only send it to people you trust at the door.</p>
+        <button type="button" className={`${wideBrand} mt-8`} onClick={() => copy(created)}>Copy scanner link</button>
         <button type="button" className="mt-4 h-10 w-full cursor-pointer font-medium text-brand" onClick={onClose}>Done</button>
       </Modal>
     );
@@ -99,7 +100,7 @@ export function EntryModal({ entry, onClose }: { entry?: EntryPoint; onClose: ()
         {error && <p role="alert" className="leading-tight font-medium text-danger">{error}</p>}
         <div className="mt-2 grid grid-cols-2 gap-4">
           <button type="button" className={wideSoft} onClick={onClose}>Cancel</button>
-          <button type="submit" className={wideBrand}>{entry ? "Save Changes" : "Create Point"}</button>
+          <button type="submit" disabled={busy} className={wideBrand}>{busy ? "Saving…" : entry ? "Save Changes" : "Create Point"}</button>
         </div>
       </form>
     </Modal>
@@ -109,12 +110,14 @@ export function EntryModal({ entry, onClose }: { entry?: EntryPoint; onClose: ()
 /** Asks before closing or deleting an entry point. */
 export function ConfirmModal({ kind, entry, count, onClose, onDone }: { kind: "close" | "delete"; entry: EntryPoint; count: number; onClose: () => void; onDone?: () => void }) {
   const { slug } = useWork();
-  const dispatch = useAppDispatch();
+  const { save, busy } = useChange();
   const remove = kind === "delete";
 
-  function confirm() {
-    if (remove) dispatch(workspaceActions.entryRemoved({ slug, entryId: entry.id }));
-    else dispatch(workspaceActions.entryStatusSet({ slug, entryId: entry.id, status: "closed", at: new Date().toISOString() }));
+  async function confirm() {
+    const failed = remove
+      ? await save({ do: "entry.remove", id: entry.id }, workspaceActions.entryRemoved({ slug, entryId: entry.id }))
+      : await save({ do: "entry.status", id: entry.id, status: "closed" }, workspaceActions.entryStatusSet({ slug, entryId: entry.id, status: "closed", at: new Date().toISOString() }));
+    if (failed) return toast.error(failed);
     toast.success(remove ? `${entry.name} deleted` : `${entry.name} closed`);
     onClose();
     onDone?.();
@@ -127,7 +130,7 @@ export function ConfirmModal({ kind, entry, count, onClose, onDone }: { kind: "c
       onClose={onClose}
     >
       <p className="rounded bg-panel px-4 py-4 leading-tight">{entry.name} · {count.toLocaleString("en-NG")} check-ins</p>
-      <button type="button" onClick={confirm} className={`${wideBrand} mt-8 ${remove ? "bg-danger! hover:bg-[#b3261e]!" : ""}`}>{remove ? "Delete point" : "Close point"}</button>
+      <button type="button" disabled={busy} onClick={confirm} className={`${wideBrand} mt-8 ${remove ? "bg-danger! hover:bg-[#b3261e]!" : ""}`}>{remove ? "Delete point" : "Close point"}</button>
       <button type="button" onClick={onClose} className="mt-4 h-10 w-full cursor-pointer font-medium text-brand">Cancel</button>
     </Modal>
   );
