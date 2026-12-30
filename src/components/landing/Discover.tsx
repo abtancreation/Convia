@@ -1,6 +1,7 @@
 import { ArrowRight } from "iconsax-reactjs";
 import Link from "next/link";
 import { categories } from "@/components/categories";
+import { SwipeTickets } from "@/components/SwipeTickets";
 import { TicketCard } from "@/components/TicketCard";
 import type { ConviaEvent } from "@/types";
 import { ExpandingEvents } from "./ExpandingEvents";
@@ -21,13 +22,13 @@ export function Discover({ events }: { events: ConviaEvent[] }) {
           </li>
         ))}
       </ul>
-      <ul className="-mx-6 mt-16 flex snap-x scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 lg:hidden">
+      <SwipeTickets className="-mx-6 mt-12 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 py-4 lg:hidden">
         {events.map((event) => (
           <li key={event.slug} className="w-[15.625rem] shrink-0 snap-start">
             <TicketCard event={event} />
           </li>
         ))}
-      </ul>
+      </SwipeTickets>
       <div className="mt-[6.25rem] hidden lg:block">
         <ExpandingEvents events={events} />
       </div>

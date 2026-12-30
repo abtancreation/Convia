@@ -69,4 +69,11 @@ Full marketing pages, create-event flow, organizer dashboard, payouts, check-in 
 - `src/components/brand/PageCurtain.tsx` plays it between pages. Links use it by themselves; from code, call `goTo("/path")` instead of `router.push`.
 - `src/components/brand/curtain.ts` decides when it plays and how fast. Steps and tabs of the same page, the back button, and people who turned motion off skip it.
 - `public/brand` holds looping SVGs for use outside the app.
+- `src/components/brand/Intro.tsx` is the opening with the full logo: once per visit and at most once a day, skipped by a tap, and never on the scanner or a ticket link.
 
+## Motion and backgrounds
+
+- `src/lib/glow.ts` turns Figma's blurred circles into plain gradients; each page's glows are listed in `src/components/marketing/glows.ts` with the numbers from the file.
+- `src/lib/jam.ts` moves the tickets on the home page: the pointer shoves them, they bump into each other and drift back.
+- `ExpandingEvents` is the row of tickets that opens wide, `SwipeTickets` the phone version, and `SoldBar` the two-tone bar that fills when seen.
+- Everything here stays still for people who turned motion off.

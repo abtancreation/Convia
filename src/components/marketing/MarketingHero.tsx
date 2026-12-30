@@ -54,15 +54,15 @@ export function MarketingHero({ title, art, artWidth, text, counters = false }: 
           sizes="(min-width: 1024px) 45vw, 80vw"
           className="absolute top-[3%] left-[22%] h-auto w-[78%] [mask-image:linear-gradient(to_bottom,black_55%,transparent_82%)]"
         />
-        {floating.map((piece) => (
+        {floating.map((piece, i) => (
           <Image
             key={piece.src}
             src={`/pages/${piece.src}.webp`}
             alt={piece.alt}
             width={piece.width}
             height={piece.src.startsWith("card") ? 213 : 80}
-            className="absolute h-auto"
-            style={{ left: piece.left, top: piece.top, width: piece.size }}
+            className="bob absolute h-auto"
+            style={{ left: piece.left, top: piece.top, width: piece.size, "--bob-delay": `${i * -1.3}s` } as React.CSSProperties}
           />
         ))}
       </div>

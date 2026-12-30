@@ -4,13 +4,10 @@ import { bodyWidth, centre, headRadius, markSize, partyColours, people, table } 
 
 const origin = ([x, y]: [number, number]) => `${x}px ${y}px`;
 
-/**
- * The logo mark. The table blooms, people join it one by one, and the circle closes.
- * `loop` repeats for loading states, `once` plays the build and then keeps a gentle cheer going.
- */
-export function ConviaMark({ play = "still", party = true, className = "" }: { play?: "still" | "once" | "loop"; party?: boolean; className?: string }) {
+/** The table and the people, to be placed inside an svg with the `convia-mark` class. */
+export function MarkParts({ party = true }: { party?: boolean }) {
   return (
-    <svg viewBox={`0 0 ${markSize.width} ${markSize.height}`} fill="none" aria-hidden className={`convia-mark ${className}`} data-play={play}>
+    <>
       <g className="cm-ring" style={{ transformOrigin: origin(centre) }}>
         {people.map(({ outer, inner, head }, i) => {
           const away = Math.hypot(outer[0] - centre[0], outer[1] - centre[1]);
@@ -36,6 +33,18 @@ export function ConviaMark({ play = "still", party = true, className = "" }: { p
         })}
       </g>
       <path className="cm-table" d={table} style={{ transformOrigin: origin(centre) }} />
+    </>
+  );
+}
+
+/**
+ * The logo mark. The table blooms, people join it one by one, and the circle closes.
+ * `loop` repeats for loading states, `once` plays the build and then keeps a gentle cheer going.
+ */
+export function ConviaMark({ play = "still", party = true, className = "" }: { play?: "still" | "once" | "loop"; party?: boolean; className?: string }) {
+  return (
+    <svg viewBox={`0 0 ${markSize.width} ${markSize.height}`} fill="none" aria-hidden className={`convia-mark ${className}`} data-play={play}>
+      <MarkParts party={party} />
     </svg>
   );
 }

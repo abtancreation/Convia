@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Lettering, type LetteringName } from "@/components/ui/Lettering";
 import { useScrollSteps } from "@/hooks/useScrollSteps";
 
 const create = { label: "Create an Event", href: "/create" };
@@ -34,7 +35,7 @@ export function Moments() {
               const active = still || position === index;
               return (
                 <article key={moment.photo} inert={!active} className="absolute inset-0 flex flex-col md:block motion-reduce:relative motion-reduce:h-[40rem]">
-                  <div className={`relative h-[38%] w-full shrink-0 overflow-clip transition-opacity duration-700 ease-out md:absolute md:inset-y-0 md:right-0 md:h-full md:w-[55%] ${shown ? "opacity-100" : "opacity-0"}`}>
+                  <div className={`relative h-[38%] w-full shrink-0 overflow-clip transition-opacity duration-[800ms] ease-[cubic-bezier(0.5,0,0.69,1)] md:absolute md:inset-y-0 md:right-0 md:h-full md:w-[55%] ${shown ? "opacity-100" : "opacity-0"}`}>
                     <Image
                       src={`/pages/photo-${moment.photo}.webp`}
                       alt=""
@@ -50,11 +51,7 @@ export function Moments() {
                       active ? "translate-y-0 opacity-100 delay-200 duration-500" : `opacity-0 duration-200 ${position < index ? "-translate-y-6" : "translate-y-6"}`
                     }`}
                   >
-                    <h3 className="font-display text-[clamp(2.25rem,min(10svh,13.5vw),6rem)] leading-[0.9] tracking-tight" style={{ color: moment.colour }}>
-                      {moment.name[0]}
-                      <br />
-                      {moment.name[1]}
-                    </h3>
+                    <h3 className="[--lettering:min(1,var(--fit))] [--fit:0.62] md:[--fit:0.8] lg:[--fit:1]"><Lettering name={`moment-${moment.photo}` as LetteringName} text={moment.name.join(" ")} className="max-h-[24svh] object-contain object-left" /></h3>
                     <p className="mt-3 max-w-[35rem] text-base leading-tight font-light md:mt-4 md:text-[clamp(1.25rem,4svh,2.25rem)]">{moment.text}</p>
                     <Link href={moment.action.href} className="mt-4 rounded-full px-10 py-3 text-base font-medium transition hover:brightness-110 md:mt-8 md:px-16 md:py-5 md:text-xl" style={{ background: moment.colour, color: moment.ink }}>
                       {moment.action.label}

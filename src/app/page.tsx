@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SideShapes } from "@/components/marketing/SideShapes";
 import { ClosingCta } from "@/components/landing/ClosingCta";
 import { Discover } from "@/components/landing/Discover";
 import { Hero } from "@/components/landing/Hero";
@@ -19,8 +19,7 @@ export default async function HomePage() {
         <Platform />
         <div className="relative">
           {/* Side shapes from the design, mirrored for the left edge. */}
-          <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-[-15rem] right-0 h-auto w-1/2 max-w-[54.6875rem] md:top-[-26.25rem]" />
-          <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-[-15rem] left-0 h-auto w-1/2 max-w-[54.6875rem] -scale-x-100 md:top-[-26.25rem]" />
+          <SideShapes className="top-[-15rem] h-[106rem] md:top-[-26.25rem]" />
           <Solutions />
           <ClosingCta />
         </div>

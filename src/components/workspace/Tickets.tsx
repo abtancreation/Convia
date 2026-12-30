@@ -9,7 +9,7 @@ import { discounted, discountStatus, percent, type DiscountStatus, type TicketRo
 import type { Discount } from "@/types";
 import { Breakdown } from "./Breakdown";
 import { DiscountModal, TicketModal } from "./TicketModals";
-import { barTones, card, cardTitle, Chip, type ChipTone, Empty, EventLink, Metrics, PageHeader, smallBrand, smallWhite, Table, viewLink, wideBrand } from "./ui";
+import { Bar, barTones, card, cardTitle, Chip, type ChipTone, Empty, EventLink, Metrics, PageHeader, smallBrand, smallWhite, Table, viewLink, wideBrand } from "./ui";
 
 export const ticketTone: Record<TicketStatus, ChipTone> = { Active: "green", "Sold out": "purple", Scheduled: "yellow", "Sales ended": "red", Paused: "yellow", Inactive: "grey" };
 const discountTone: Record<DiscountStatus, ChipTone> = { Active: "green", "Used up": "purple", Scheduled: "yellow", Ended: "red" };
@@ -71,9 +71,7 @@ export function Tickets() {
                     <li key={row.id} className="rounded-2xl bg-white p-4">
                       <p className="flex items-center justify-between gap-3 font-semibold"><span className="truncate">{row.name}</span><Chip tone={ticketTone[row.status]}>{row.status}</Chip></p>
                       <p className="mt-2 text-2xl font-bold">{formatNaira(row.price)}</p>
-                      <div className={`mt-3 h-2.5 overflow-hidden rounded-full ${barTones[i % barTones.length].tint}`}>
-                        <div className={`h-full rounded-full ${i % 2 ? barTones[i % barTones.length].base : barTones[i % barTones.length].fill}`} style={{ width: percent(row.sold, row.total) }} />
-                      </div>
+                      <div className="mt-3"><Bar part={row.sold} whole={row.total} tone={barTones[i % barTones.length]} /></div>
                       <p className="mt-3 text-sm">{count(row.sold)} of {count(row.total)} sold · {count(row.left)} left</p>
                       <p className="mt-2 flex items-center justify-between text-sm text-[#5c5c5c]">Sales {period(row)}<button type="button" aria-label={`View ${row.name}`} className="-m-2 cursor-pointer p-2 font-semibold text-brand" onClick={() => setOpen({ kind: "ticket", ticket: row })}>View</button></p>
                     </li>

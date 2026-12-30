@@ -3,14 +3,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { ClosingCta } from "@/components/landing/ClosingCta";
 import { contactHref } from "@/components/marketing/links";
+import { pricing } from "@/components/marketing/glows";
 import { MarketingPage } from "@/components/marketing/MarketingPage";
 import { PlanSwitcher } from "@/components/marketing/PlanSwitcher";
 import { SectionTitle } from "@/components/marketing/SectionTitle";
+import { SideShapes } from "@/components/marketing/SideShapes";
+import { Lettering, type LetteringName } from "@/components/ui/Lettering";
 
 export const metadata: Metadata = { title: "Pricing" };
 
 const plans = [
   {
+    art: "free",
     price: "₦0",
     name: "FREE",
     tagline: "For getting started",
@@ -20,6 +24,7 @@ const plans = [
     action: { label: "Create an Event", href: "/create", style: "bg-white text-black" },
   },
   {
+    art: "pro",
     price: "₦50k",
     period: "/Month",
     name: "PRO",
@@ -30,6 +35,7 @@ const plans = [
     action: { label: "Start with Pro", href: "/signup?plan=pro", style: "bg-[#ff6e00] text-black" },
   },
   {
+    art: "business",
     price: "₦70k",
     period: "/Month",
     name: "BUSINESS",
@@ -43,7 +49,7 @@ const plans = [
 
 export default function PricingPage() {
   return (
-    <MarketingPage wash="wash-pricing">
+    <MarketingPage glows={pricing} height="lg:h-full">
       <section className="flex flex-col items-center px-6 pt-14 pb-16 text-center lg:pt-28 lg:pb-[7.5rem]">
         <h1 className="w-full max-w-[52.375rem]">
           <span className="sr-only">Choose how you want to run your event.</span>
@@ -68,11 +74,11 @@ export default function PricingPage() {
         <ul className="mx-auto mt-10 grid w-full max-w-[86rem] gap-6 px-6 md:mt-16 lg:mt-20 lg:grid-cols-3">
           {plans.map((plan) => (
             <li key={plan.name} className="flex flex-col rounded-3xl bg-[#1e1e1e] p-8 lg:p-10">
-              <p className="font-display text-6xl leading-none tracking-[-0.04em] lg:text-7xl">
-                {plan.price}
-                {plan.period && <span className="ml-2 text-base font-light tracking-normal">{plan.period}</span>}
+              <p className="flex h-[3.625rem] items-end [--lettering:0.85] lg:[--lettering:1]">
+                <Lettering name={`price-${plan.art}` as LetteringName} text={plan.price} />
+                {plan.period && <span className="ml-2 text-base font-light">{plan.period}</span>}
               </p>
-              <h3 className="mt-6 font-display text-5xl leading-none tracking-tight lg:text-6xl">{plan.name}</h3>
+              <h3 className="mt-8 [--lettering:0.85] lg:mt-10 lg:[--lettering:1]"><Lettering name={`plan-${plan.art}` as LetteringName} text={plan.name} /></h3>
               <p className="mt-4 text-lg font-light lg:text-2xl">{plan.tagline}</p>
               <p className="mt-8 text-lg leading-tight font-semibold lg:text-xl">{plan.intro}</p>
               <p className="mt-4 text-lg font-semibold lg:text-xl">{plan.lead}</p>
@@ -90,9 +96,8 @@ export default function PricingPage() {
       </PlanSwitcher>
 
       <div className="relative">
-        <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-0 md:top-[-12.5rem] right-0 h-auto w-1/2 max-w-[54.6875rem]" />
-        <Image src="/landing/shape.webp" alt="" width={438} height={854} className="side-shape pointer-events-none absolute top-0 md:top-[-12.5rem] left-0 h-auto w-1/2 max-w-[54.6875rem] -scale-x-100" />
-        <div className="pt-16 md:pt-48 lg:pt-0">
+        <SideShapes faint className="-top-16 bottom-0 md:-top-52 lg:bottom-auto lg:h-[106rem]" />
+        <div className="relative pt-16 md:pt-48 lg:pt-0">
           <ClosingCta
             tone="pricing"
             className="lg:pt-[29.1875rem] lg:pb-[5.1875rem]"

@@ -4,6 +4,8 @@ import { ArrowRight, Location, SearchNormal1 } from "iconsax-reactjs";
 import Image from "next/image";
 import { useState } from "react";
 import { categories, categoryTabs, cities } from "@/components/categories";
+import { ExpandingEvents } from "@/components/landing/ExpandingEvents";
+import { SwipeTickets } from "@/components/SwipeTickets";
 import { TicketCard } from "@/components/TicketCard";
 import { filterEvents, isThisMonth, isUpcoming, noFilters, type EventFilters } from "@/lib/filterEvents";
 import type { ConviaEvent } from "@/types";
@@ -225,15 +227,21 @@ export function ExploreEvents({ events, featured, now, category }: Props) {
   );
 }
 
-/** Ticket cards: swiped sideways on phones, a grid from tablet up. */
+/** Ticket cards: swiped sideways on phones, a grid on tablets, and a row that opens wide on desktop. */
 function CardRow({ events, twoRows = false }: { events: ConviaEvent[]; twoRows?: boolean }) {
+  const rows = Array.from({ length: Math.ceil(events.length / 4) }, (_, i) => events.slice(i * 4, i * 4 + 4));
   return (
-    <ul className={`-mx-6 mt-6 grid snap-x scroll-px-6 auto-cols-[15.625rem] grid-flow-col gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:mt-12 lg:mt-16 md:auto-cols-auto md:grid-flow-row md:grid-cols-2 md:grid-rows-none md:overflow-visible md:px-0 lg:grid-cols-4 ${twoRows ? "grid-rows-2" : ""}`}>
-      {events.map((event) => (
-        <li key={event.slug} className="snap-start md:mx-auto md:w-full md:max-w-[20.0625rem]">
-          <TicketCard event={event} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <SwipeTickets className={`-mx-6 mt-4 grid snap-x snap-mandatory scroll-px-6 auto-cols-[15.625rem] grid-flow-col gap-4 overflow-x-auto px-6 py-4 md:mx-0 md:mt-12 md:auto-cols-auto md:grid-flow-row md:grid-cols-2 md:grid-rows-none md:overflow-visible md:px-0 lg:hidden ${twoRows ? "grid-rows-2" : ""}`}>
+        {events.map((event) => (
+          <li key={event.slug} className="snap-center md:mx-auto md:w-full md:max-w-[20.0625rem]">
+            <TicketCard event={event} />
+          </li>
+        ))}
+      </SwipeTickets>
+      <div className="mt-16 hidden flex-col gap-10 lg:flex">
+        {rows.map((row) => <ExpandingEvents key={row[0].slug} events={row} />)}
+      </div>
+    </>
   );
 }

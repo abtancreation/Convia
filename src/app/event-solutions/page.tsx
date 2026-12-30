@@ -6,39 +6,44 @@ import { ClosingCta } from "@/components/landing/ClosingCta";
 import { FeatureRail } from "@/components/marketing/FeatureRail";
 import { contactHref } from "@/components/marketing/links";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
+import { dashboard, solutions } from "@/components/marketing/glows";
 import { MarketingPage } from "@/components/marketing/MarketingPage";
 import { Moments } from "@/components/marketing/Moments";
 import { SectionTitle } from "@/components/marketing/SectionTitle";
+import { SideShapes } from "@/components/marketing/SideShapes";
+import { Backdrop } from "@/components/Backdrop";
+import { Lettering } from "@/components/ui/Lettering";
 
 export const metadata: Metadata = { title: "Event Solutions" };
 
 const ways = [
   {
-    title: ["Your event.", "Your way."],
+    title: "Your event. Your way.",
+    art: "your-event",
     text: "Use Convia's platform to create, promote and manage your event yourself.",
     includes: ["Event creation", "Ticketing", "Registration", "Attendee management", "QR check-in", "Event analytics"],
     style: "bg-[#f9f7fb]",
-    heading: "text-brand",
   },
   {
-    title: ["You lead.", "We support."],
+    title: "You lead. We support.",
+    art: "you-lead",
     text: "Need help getting everything together? Our team can support you throughout your event journey.",
     includes: ["Event setup", "Ticketing configuration", "Registration support", "Event promotion", "Technical support", "On-site guidance"],
     style: "bg-[#fff6ef]",
-    heading: "text-[#ff6f00]",
   },
   {
-    title: ["We handle", "the details."],
+    title: "We handle the details.",
+    art: "we-handle",
     text: "For organizations that want Convia to take a more hands-on role in delivering the event.",
     includes: ["Event planning", "Ticketing & registration", "Attendee management", "Event operations", "On-site support", "Post-event reporting"],
     style: "bg-[#f1faf3]",
-    heading: "text-green",
   },
-];
+] as const;
 
 const panels = [
   {
     name: "Platform",
+    art: "platform",
     lead: "Power your event with Convia",
     items: ["Event creation", "Ticketing", "Payments", "Attendee management", "QR check-in", "Analytics", "Notifications"],
     photo: "photo-platform",
@@ -47,13 +52,14 @@ const panels = [
   },
   {
     name: "People",
+    art: "people",
     lead: "Work with our event team",
     items: ["Planning", "Setup", "Operations", "Promotion", "On-site support", "Post-event reporting"],
     photo: "photo-people",
     alt: "A crew setting up an event canopy",
     action: { label: "Talk to Our Team", href: contactHref },
   },
-];
+] as const;
 
 const steps = [
   { title: "Tell us about your event", text: "Share your event details, goals and what you need help with." },
@@ -72,7 +78,7 @@ const labels = [
 
 export default function EventSolutionsPage() {
   return (
-    <MarketingPage wash="wash-solutions">
+    <MarketingPage glows={solutions}>
       <MarketingHero
         title="More than tickets. We help bring your event to life."
         art="/pages/title-solutions.svg"
@@ -85,12 +91,8 @@ export default function EventSolutionsPage() {
         <SectionTitle>Choose how you want to run your event.</SectionTitle>
         <ul className="mt-10 grid gap-6 md:mt-20 lg:grid-cols-3">
           {ways.map((way) => (
-            <li key={way.title[0]} className={`${way.style} rounded-3xl p-8 text-black lg:p-10`}>
-              <h3 className={`${way.heading} font-display text-5xl leading-[0.95] tracking-tight lg:text-6xl`}>
-                {way.title[0]}
-                <br />
-                {way.title[1]}
-              </h3>
+            <li key={way.art} className={`${way.style} rounded-3xl p-8 text-black lg:p-10`}>
+              <h3 className="flex h-[5.5rem] items-start [--lettering:0.8] lg:h-[6.75rem] lg:[--lettering:1]"><Lettering name={way.art} text={way.title} /></h3>
               <p className="mt-6 text-lg leading-tight font-light lg:min-h-[5lh] lg:text-2xl lg:leading-tight">{way.text}</p>
               <p className="mt-6 text-lg font-semibold lg:text-2xl">Includes:</p>
               <ul className="mt-1 list-disc pl-6 text-base font-light lg:text-2xl lg:leading-tight">
@@ -118,7 +120,7 @@ export default function EventSolutionsPage() {
           {panels.map((panel) => (
             <article key={panel.name} className="flex flex-col gap-6 sm:flex-row sm:justify-between">
               <div className="flex flex-col items-start">
-                <h3 className="font-display text-6xl leading-none tracking-tight lg:text-8xl">{panel.name}</h3>
+                <h3 className="flex h-14 items-start [--lettering:0.8] lg:h-[4.8125rem] lg:[--lettering:1]"><Lettering name={panel.art} text={panel.name} /></h3>
                 <p className="mt-5 text-lg font-semibold lg:text-2xl">{panel.lead}</p>
                 <ul className="mt-2 mb-8 list-disc pl-6 text-base font-light lg:text-2xl lg:leading-tight">
                   {panel.items.map((item) => (
@@ -135,6 +137,8 @@ export default function EventSolutionsPage() {
         </div>
       </section>
 
+      <div className="relative">
+      <SideShapes faint className="top-0 bottom-0 max-lg:hidden" />
       <FeatureRail title="From idea to event day." items={steps} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" numbered spacious />
 
       <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[7.5rem]">
@@ -142,22 +146,24 @@ export default function EventSolutionsPage() {
           Your entire event. <span className="whitespace-nowrap">One workspace.</span>
         </SectionTitle>
         <div className="relative mx-auto mt-10 w-[92%] max-w-[68.75rem] md:mt-20">
+          <Backdrop wide={dashboard} className="inset-x-[-28%] -top-60 h-[78rem] max-lg:hidden [mask-image:linear-gradient(to_bottom,transparent,black_30%,black_60%,transparent),linear-gradient(to_right,transparent,black_18%,black_82%,transparent)] [mask-composite:intersect]" />
           <Image
             src="/landing/dashboard.webp"
             alt="The Convia organizer dashboard showing tickets sold, revenue and recent orders"
             width={1265}
             height={818}
             sizes="(min-width: 1024px) 64vw, 92vw"
-            className="h-auto w-full [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
+            className="relative h-auto w-full [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
           />
           {labels.map(({ text, Icon, place }) => (
-            <span key={text} className={`${place} absolute flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-medium whitespace-nowrap text-black md:gap-3 md:px-5 md:py-3 md:text-xl`}>
+            <span key={text} style={{ "--bob-delay": `${text.length * -0.6}s` } as React.CSSProperties} className={`${place} bob absolute flex items-center gap-1 rounded-full bg-white px-2 py-1 text-xs font-medium whitespace-nowrap text-black md:gap-3 md:px-5 md:py-3 md:text-xl`}>
               <Icon variant="Bulk" className="size-4 text-brand md:size-8" />
               {text}
             </span>
           ))}
         </div>
       </section>
+      </div>
 
       <ClosingCta
         tone="warm"

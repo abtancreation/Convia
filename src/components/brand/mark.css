@@ -138,3 +138,42 @@
   from { --hole: 0%; }
   to { --hole: 101%; }
 }
+
+/*
+  The opening: the logo gathers in the middle, steps aside, the name appears, and it opens onto the page.
+*/
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(circle at 50% 50%, #3a1568 0%, #180a2b 34%, #000 72%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1%));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--hole), #000 calc(var(--hole) + 1%));
+  animation: intro-open 600ms 2700ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+[data-intro="off"] .intro { display: none; }
+.intro .convia-mark { width: min(72vw, 34rem); animation: intro-leave 320ms 2700ms ease-in both; }
+.intro-mark { transform-origin: 35.56px 35.6px; animation: intro-aside 620ms 1400ms cubic-bezier(0.65, 0, 0.2, 1) both; }
+.intro-letter { animation: intro-letter 420ms calc(1720ms + var(--n) * 55ms) cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+
+@keyframes intro-aside {
+  from { transform: translate(84.9px, 0) scale(1.75); }
+  to { transform: none; }
+}
+@keyframes intro-letter {
+  from { transform: translateX(-26px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes intro-leave { to { transform: scale(1.25); opacity: 0; } }
+@keyframes intro-open {
+  from { --hole: -1%; }
+  99% { visibility: visible; }
+  to { --hole: 101%; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro { display: none; }
+}

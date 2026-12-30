@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { categoryTabs } from "@/components/categories";
+import { SoldBar } from "@/components/ui/SoldBar";
 import { PreviewNote } from "@/components/PreviewNote";
 import { useAppSelector } from "@/hooks/store";
 import { useNow } from "@/hooks/useNow";
@@ -14,16 +15,17 @@ import { summarize } from "@/lib/workspace";
 import type { WorkspaceEvent } from "@/types";
 
 const looks = [
-  { tint: "bg-green-tint", ink: "text-[#1b6334]", box: "bg-[linear-gradient(to_right,#018a43,#015429)]", bar: "bg-green", fill: "bg-[#b8e7c1]" },
-  { tint: "bg-[#fff6ef]", ink: "text-[#8a3f0d]", box: "bg-[linear-gradient(to_right,#c45500,#8a3b00)]", bar: "bg-[#ff6f00]", fill: "bg-[#ffcdac]" },
-  { tint: "bg-[#f9f5ff]", ink: "text-[#4a3577]", box: "bg-[linear-gradient(to_right,#7a50dc,#553c8e)]", bar: "bg-[#9267f4]", fill: "bg-[#e2cffd]" },
-  { tint: "bg-[#fff3fd]", ink: "text-[#6d4366]", box: "bg-[linear-gradient(to_right,#8a4f81,#a8609d)]", bar: "bg-[#ff93f0]", fill: "bg-[#ffc2f7]" },
+  { tint: "bg-green-tint", ink: "text-[#1b6334]", box: "bg-[linear-gradient(to_right,#02ba5a,#015429)]", bar: "bg-green", fill: "#b8e7c1" },
+  { tint: "bg-[#fff6ef]", ink: "text-[#823d11]", box: "bg-[linear-gradient(to_right,#ff6f00,#8a3b00)]", bar: "bg-[#ff6f00]", fill: "#ffcdac" },
+  { tint: "bg-[#f9f5ff]", ink: "text-[#4a3577]", box: "bg-[linear-gradient(to_right,#9267f4,#553c8e)]", bar: "bg-[#9267f4]", fill: "#e2cffd" },
+  { tint: "bg-[#fff3fd]", ink: "text-[#6d4366]", box: "bg-[linear-gradient(to_right,#d37bc7,#6d4366)]", bar: "bg-[#ff93f0]", fill: "#ffc2f7" },
 ];
 
 function EventCard({ work, look, now }: { work: WorkspaceEvent; look: (typeof looks)[number]; now: number }) {
   const { event } = work;
   const { sold, capacity, revenue } = summarize(work, now);
   const image = event.cover ?? event.poster;
+  const share = capacity ? sold / capacity : 0;
   return (
     <article className="flex flex-col text-black sm:h-[17.4375rem] sm:flex-row">
       <div className="relative h-56 shrink-0 overflow-hidden rounded-t-3xl bg-gradient-to-br from-brand to-yellow sm:h-auto sm:w-[51.5%] sm:rounded-l-3xl sm:rounded-tr-none">
@@ -47,10 +49,10 @@ function EventCard({ work, look, now }: { work: WorkspaceEvent; look: (typeof lo
             <span className="text-xs leading-none">Total Revenue</span>
             <strong className="text-2xl leading-none font-extrabold">₦{revenue.toLocaleString("en-NG")}</strong>
           </p>
-          <div className={`relative h-6 ${look.bar}`}>
-            <div className={`absolute inset-y-0 left-0 ${look.fill}`} style={{ width: `${capacity ? (sold / capacity) * 100 : 0}%` }} />
-            <p className="absolute inset-0 flex items-center justify-center text-xs leading-none font-bold text-[#1c1405]">{sold.toLocaleString("en-NG")} / {capacity.toLocaleString("en-NG")} tickets sold</p>
-          </div>
+          {/* The label sits in the middle of what has sold, unless that part is too short for it. */}
+          <SoldBar part={sold} whole={capacity} fill={look.fill} className={`h-6 ${look.bar}`}>
+            <p className={`absolute inset-y-0 left-0 flex items-center justify-center text-xs leading-none font-bold ${share >= 0.6 ? look.ink : "text-[#1c1405]"}`} style={{ width: share >= 0.6 ? `${share * 86}%` : "100%" }}>{sold.toLocaleString("en-NG")} / {capacity.toLocaleString("en-NG")} tickets sold</p>
+          </SoldBar>
         </div>
       </div>
     </article>

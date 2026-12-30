@@ -1,6 +1,8 @@
 import { MagicStar, ReceiptDiscount, Shop, StatusUp } from "iconsax-reactjs";
 import Image from "next/image";
 import Link from "next/link";
+import { Backdrop } from "@/components/Backdrop";
+import { dashboard } from "@/components/marketing/glows";
 
 const features = [
   { title: "Create", text: "Build beautiful event pages in minutes.", Icon: MagicStar },
@@ -49,23 +51,24 @@ export function Platform() {
         Your entire event. <strong className="font-bold">One workspace.</strong>
       </h2>
       <div className="relative mx-auto mt-10 w-[76%] max-w-[68.75rem] md:mt-20 lg:w-full">
+        <Backdrop wide={dashboard} className="inset-x-[-28%] -top-60 h-[78rem] max-lg:hidden [mask-image:linear-gradient(to_bottom,transparent,black_30%,black_60%,transparent),linear-gradient(to_right,transparent,black_18%,black_82%,transparent)] [mask-composite:intersect]" />
         <Image
           src="/landing/dashboard.webp"
           alt="The Convia organizer dashboard showing tickets sold, revenue and recent orders"
           width={1265}
           height={818}
           sizes="64vw"
-          className="h-auto w-full [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
+          className="relative h-auto w-full [mask-image:linear-gradient(to_bottom,black_60%,transparent)]"
         />
-        {chips.map((chip) => (
+        {chips.map((chip, i) => (
           <Image
             key={chip.src}
             src={`/landing/${chip.src}.webp`}
             alt={chip.alt}
             width={chip.width * 2}
             height={112}
-            className="absolute h-auto"
-            style={{ left: chip.left, top: chip.top, width: `${(chip.width / 1100) * 100}%`, minWidth: 56 }}
+            className="bob absolute h-auto"
+            style={{ left: chip.left, top: chip.top, width: `${(chip.width / 1100) * 100}%`, minWidth: 56, "--bob-delay": `${i * -1.3}s` } as React.CSSProperties}
           />
         ))}
       </div>

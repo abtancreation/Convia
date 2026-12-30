@@ -1,5 +1,6 @@
 "use client";
 
+import { SoldBar } from "@/components/ui/SoldBar";
 import { Add, ArrowLeft2, ArrowRight2, Copy, Link21 } from "iconsax-reactjs";
 import Image from "next/image";
 import Link from "next/link";
@@ -111,21 +112,18 @@ export function Metrics({ items, className = "" }: { items: MetricData[]; classN
 }
 
 export const barTones = [
-  { tint: "bg-yellow-tint", base: "bg-[#a78817]", fill: "bg-yellow" },
-  { tint: "bg-[#f9f5ff]", base: "bg-[#9267f4]", fill: "bg-[#e2cffd]" },
-  { tint: "bg-[#f4fcdc]", base: "bg-[#85b216]", fill: "bg-[#aeec01]" },
-  { tint: "bg-[#fff6ef]", base: "bg-[#ff6f00]", fill: "bg-[#ffcdac]" },
-  { tint: "bg-[#fff3fd]", base: "bg-[#d37bc7]", fill: "bg-[#ffc2f7]" },
+  { tint: "bg-yellow-tint", base: "bg-[#a78817]", fill: "#ffcf01" },
+  { tint: "bg-[#f9f5ff]", base: "bg-[#9267f4]", fill: "#e2cffd" },
+  { tint: "bg-[#f4fcdc]", base: "bg-[#85b216]", fill: "#aeec01" },
+  { tint: "bg-[#fff6ef]", base: "bg-[#ff6f00]", fill: "#ffcdac" },
+  { tint: "bg-[#fff3fd]", base: "bg-[#d37bc7]", fill: "#ffc2f7" },
 ];
 
-/** A two-tone progress bar whose lighter part fades into the darker one. */
 export function Bar({ part, whole, label, tone }: { part: number; whole: number; label?: string; tone: (typeof barTones)[number] }) {
-  const width = whole > 0 ? Math.min(100, (part / whole) * 100) : 0;
   return (
-    <div className={`relative h-5 overflow-hidden rounded-full ${tone.base}`}>
-      <div className={`absolute inset-y-0 left-0 ${tone.fill} ${width < 100 ? "[mask-image:linear-gradient(to_left,transparent,black_1.5rem)]" : ""}`} style={{ width: `${width}%` }} />
+    <SoldBar part={part} whole={whole} fill={tone.fill} className={`h-5 rounded-full ${tone.base}`}>
       {label && <span className="absolute inset-0 flex items-center px-4 text-xs leading-none font-semibold text-[#1c1405]">{label}</span>}
-    </div>
+    </SoldBar>
   );
 }
 

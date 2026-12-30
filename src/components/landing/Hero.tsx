@@ -2,16 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { TicketCard } from "@/components/TicketCard";
 import type { ConviaEvent } from "@/types";
+import { HeroFan } from "./HeroFan";
 import { LandingHeader } from "./LandingHeader";
-
-/* Position of each fanned card: distance from centre in card widths, tilt, and drop. */
-const fan = [
-  { x: -1.81, rotate: -10, y: 30 },
-  { x: -0.975, rotate: 10, y: 30 },
-  { x: 0, rotate: 0, y: 0 },
-  { x: 1.0, rotate: -10, y: 30 },
-  { x: 1.956, rotate: 10, y: 30 },
-];
 
 export function Hero({ events }: { events: ConviaEvent[] }) {
   return (
@@ -35,24 +27,7 @@ export function Hero({ events }: { events: ConviaEvent[] }) {
           Explore Events
         </Link>
       </div>
-      <div className="relative mx-auto mt-16 h-[calc(var(--card)*1.75)] [--card:clamp(14.1875rem,20.83vw,22.5rem)] md:mt-28 lg:mt-[9.125rem]">
-        {events.map((event, index) => {
-          const place = fan[index];
-          return (
-            <div
-              key={event.slug}
-              className="absolute left-1/2 w-(--card)"
-              style={{
-                top: place.y,
-                zIndex: place.x === 0 ? 2 : 1,
-                transform: `translateX(calc(-50% + var(--card) * ${place.x})) rotate(${place.rotate}deg)`,
-              }}
-            >
-              <TicketCard event={event} stacked />
-            </div>
-          );
-        })}
-      </div>
+      <HeroFan cards={events.map((event) => <TicketCard key={event.slug} event={event} stacked />)} />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-64 bg-gradient-to-t from-black via-black/85 to-transparent md:h-96" />
       <p className="relative z-[4] -mt-20 px-6 pb-12 text-center text-sm font-light md:-mt-32 md:text-2xl lg:-mt-[2.5625rem] lg:leading-none">
         Trusted by organizers creating experiences for thousands.

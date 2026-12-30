@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Intro } from "@/components/brand/Intro";
 import { Providers } from "./providers";
 
 // Vercel provides the production domain, so no variable is needed there.
@@ -16,8 +17,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen antialiased">
+        <Intro />
         <Providers>{children}</Providers>
       </body>
     </html>

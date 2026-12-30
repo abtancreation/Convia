@@ -16,11 +16,17 @@ import {
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ClosingCta } from "@/components/landing/ClosingCta";
+import { Backdrop } from "@/components/Backdrop";
+import { Doors } from "@/components/marketing/Doors";
 import { FeatureRail } from "@/components/marketing/FeatureRail";
 import { contactHref } from "@/components/marketing/links";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
+import { doors, organizers, workspaceRail } from "@/components/marketing/glows";
 import { MarketingPage } from "@/components/marketing/MarketingPage";
 import { SectionTitle } from "@/components/marketing/SectionTitle";
+import { SideShapes } from "@/components/marketing/SideShapes";
+import { TicketMetrics } from "@/components/marketing/TicketMetrics";
+import { Lettering } from "@/components/ui/Lettering";
 
 export const metadata: Metadata = { title: "For Organizers" };
 
@@ -64,12 +70,6 @@ const roles = [
   { title: "Check-in Staff", text: "Manage event entry and attendance." },
 ];
 
-const door = [
-  { value: "1,248", label: "Registered", tags: ["Fast QR scanning", "Ticket validation"] },
-  { value: "892", label: "Checked In", tags: ["Manual check-in fallback", "Staff access controls"] },
-  { value: "71%", label: "Checked In", tags: ["Live attendance count"] },
-];
-
 const audiences: Card[] = [
   { title: "Independent Organizers", text: "Everything you need to launch and manage your event yourself.", Icon: Briefcase },
   { title: "Businesses & Brands", text: "Professional event infrastructure for launches, activations and corporate experiences.", Icon: Briefcase },
@@ -78,11 +78,11 @@ const audiences: Card[] = [
 ];
 
 const benefits = [
-  { title: "Simple", text: "Create and manage without unnecessary complexity.", style: "bg-[#f9f7fb]", heading: "text-brand" },
-  { title: "Connected", text: "Your event, tickets, attendees and team live in one workspace.", style: "bg-[#fff6ef] lg:mt-16", heading: "text-[#ff6f00]" },
-  { title: "Flexible", text: "Run things yourself or bring in Convia's event team.", style: "bg-[#f1faf3]", heading: "text-green" },
-  { title: "Built for people", text: "A better organizer experience creates a better attendee experience.", style: "bg-[#fff3fd] lg:mt-16", heading: "text-black" },
-];
+  { art: "simple", title: "Simple", text: "Create and manage without unnecessary complexity.", style: "bg-[#f9f7fb]" },
+  { art: "connected", title: "Connected", text: "Your event, tickets, attendees and team live in one workspace.", style: "bg-[#fff6ef] lg:mt-16" },
+  { art: "flexible", title: "Flexible", text: "Run things yourself or bring in Convia's event team.", style: "bg-[#f1faf3]" },
+  { art: "built-for-people", title: "Built for people", text: "A better organizer experience creates a better attendee experience.", style: "bg-[#fff3fd] lg:mt-16" },
+] as const;
 
 function IconCards({ cards, columns, tall = false }: { cards: Card[]; columns: string; tall?: boolean }) {
   return (
@@ -100,7 +100,7 @@ function IconCards({ cards, columns, tall = false }: { cards: Card[]; columns: s
 
 export default function ForOrganizersPage() {
   return (
-    <MarketingPage wash="wash-organizers">
+    <MarketingPage glows={organizers} height="lg:h-[118rem]">
       <MarketingHero
         title="Run your event. We'll handle the heavy lifting."
         art="/pages/title-organizers.svg"
@@ -109,12 +109,12 @@ export default function ForOrganizersPage() {
       />
 
       <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 lg:pt-[7.75rem]">
-        <SectionTitle>Events are complicated enough. Your tools shouldn&apos;t be.</SectionTitle>
+        <SectionTitle>Events are complicated enough. <br className="max-md:hidden" />Your tools shouldn&apos;t be.</SectionTitle>
         <IconCards cards={problems} columns="grid-cols-2 lg:grid-cols-4" />
-        <p className="mt-10 text-center text-2xl font-light text-white/60 md:text-[2.5rem]">Convia brings it all together.</p>
+        <p className="mt-10 flex justify-center opacity-60 [--lettering:0.6] md:[--lettering:1]"><Lettering name="brings-together" text="Convia brings it all together." /></p>
       </section>
 
-      <FeatureRail title="One workspace. Every part of your event." items={workspace} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" />
+      <FeatureRail glows={workspaceRail} title="One workspace. Every part of your event." items={workspace} art="/pages/art-workspace.webp" artAlt="People celebrating at a Convia event" />
 
       <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32">
         <SectionTitle>From idea to published event in minutes.</SectionTitle>
@@ -123,7 +123,7 @@ export default function ForOrganizersPage() {
 
       <section className="mx-auto grid w-full max-w-[86rem] items-center gap-12 px-6 pt-20 md:pt-32 lg:grid-cols-2 lg:pt-[7.5rem]">
         <div>
-          <h2 className="font-display text-5xl leading-[0.95] font-medium tracking-tight md:text-[5rem]">Turn interest into attendance.</h2>
+          <h2 className="[--lettering:0.62] md:[--lettering:1]"><Lettering name="turn-interest" text="Turn interest into attendance." /></h2>
           <p className="mt-6 max-w-[35rem] text-base font-light md:text-xl">
             Create ticket types, set pricing and quantities, manage sales and give attendees a seamless path from discovery to checkout.
           </p>
@@ -134,14 +134,12 @@ export default function ForOrganizersPage() {
             ))}
           </ul>
         </div>
-        <div className="relative mx-auto aspect-[630/500] w-full max-w-[39.375rem]">
-          <Image src="/pages/metric-vip.webp" alt="VIP tickets: 180 of 300 sold" width={755} height={303} className="absolute top-0 left-0 h-auto w-[80%]" />
-          <Image src="/pages/metric-attendees.webp" alt="896 attendees" width={438} height={397} className="absolute top-[20%] left-[20%] h-auto w-[46%]" />
-          <Image src="/pages/metric-vvip.webp" alt="VVIP tickets: 64 of 100 sold" width={748} height={242} className="absolute right-0 bottom-[2%] h-auto w-[79%]" />
-        </div>
+        <TicketMetrics />
       </section>
 
-      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[7.5rem]">
+      <div className="relative">
+        <SideShapes faint className="inset-y-0 max-lg:hidden" />
+      <section className="relative mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[7.5rem]">
         <SectionTitle>Great events start before event day.</SectionTitle>
         <ol className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-10 text-sm font-light uppercase md:mt-20 md:text-2xl lg:mt-[4.1875rem] lg:flex-nowrap lg:justify-between">
           {journey.map((stop, position) => (
@@ -151,27 +149,12 @@ export default function ForOrganizersPage() {
       </section>
 
       <FeatureRail title="Your Team, Your Rules" items={roles} art="/pages/art-team.webp" artAlt="An event team posing together" mirrored spacious className="lg:pt-32" />
+      </div>
 
-      <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32">
-        <SectionTitle>
-          When the doors open,
-          <br />
-          Convia keeps up.
-        </SectionTitle>
-        <ul className="mt-10 grid gap-10 text-center md:mt-20 md:grid-cols-3">
-          {door.map((stat) => (
-            <li key={stat.tags[0]} className="flex flex-col items-center">
-              <p className="font-display text-7xl leading-none lg:text-9xl">{stat.value}</p>
-              <p className="text-2xl font-light md:text-[2.5rem]">{stat.label}</p>
-              <ul className="mt-4 flex flex-wrap justify-center gap-2">
-                {stat.tags.map((tag) => (
-                  <li key={tag} className="rounded-full bg-white/10 px-4 py-2 text-xs md:text-base">{tag}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="relative">
+        <Backdrop wide={doors} className="inset-x-0 top-0 -bottom-[20rem] max-lg:hidden" />
+        <div className="relative">
+        <Doors />
 
       <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-40">
         <SectionTitle>Your event, at a glance.</SectionTitle>
@@ -186,7 +169,7 @@ export default function ForOrganizersPage() {
       </section>
 
       <section className="mx-auto w-full max-w-[86rem] px-6 pt-20 md:pt-32 lg:pt-[7.5rem]">
-        <SectionTitle className="max-w-[56.25rem]">Whether you&apos;re organizing your first event or your fiftieth.</SectionTitle>
+        <SectionTitle className="max-w-[56.25rem]">Whether you&apos;re organizing your <br className="max-md:hidden" />first event or your fiftieth.</SectionTitle>
         <IconCards cards={audiences} columns="grid-cols-2 lg:grid-cols-4" />
       </section>
 
@@ -195,12 +178,15 @@ export default function ForOrganizersPage() {
         <ul className="mt-10 grid items-start gap-4 md:mt-20 md:grid-cols-2 lg:grid-cols-4">
           {benefits.map((benefit) => (
             <li key={benefit.title} className={`${benefit.style} rounded-3xl p-6 text-black lg:min-h-[16.25rem]`}>
-              <h3 className={`${benefit.heading} font-display text-5xl leading-[0.95] tracking-tight lg:text-5xl`}>{benefit.title}</h3>
+              <h3 className="[--lettering:0.85] lg:[--lettering:1]"><Lettering name={benefit.art} text={benefit.title} /></h3>
               <p className="mt-4 text-lg leading-tight font-light lg:text-2xl lg:leading-tight">{benefit.text}</p>
             </li>
           ))}
         </ul>
       </section>
+
+        </div>
+      </div>
 
       <ClosingCta
         tone="warm"
