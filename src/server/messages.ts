@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mailEvent, when } from "./cards";
 import { sha256 } from "./codes";
 import { z } from "zod";
 import { many, one, tx, type Db, type Runner, type Tx } from "./db";
@@ -6,8 +7,6 @@ import { addJob } from "./jobs";
 import type { BulkMailer, Mail, Mailer } from "./mail";
 import { Problem } from "./problem";
 
-const day = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
-export const when = (date: Date | string) => `${day.format(new Date(date))}, Lagos time`;
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
 
 const CHUNK = 100;
@@ -31,7 +30,7 @@ async function sendAll(db: Db, bulk: BulkMailer, kind: string, payload: Record<s
 }
 
 /** Everyone with a ticket, once each. Buyers get the link to their tickets; the people they bought for are told who has theirs. */
-async function holders(db: Db, eventId: string, before: string, after: string, site: string, write: (lines: string[]) => Pick<Mail, "subject" | "lines">): Promise<{ mails: Mail[] }> {
+async function holders(db: Db, eventId: string, before: string, after: string, site: string, about: Omit<Mail, "to">): Promise<{ mails: Mail[] }> {
   const rows = await many<{ email: string; name: string; reference: string | null; buyer: string | null; orders: number }>(
     db,
     `select distinct on (email) email, name, reference, buyer, orders from (
@@ -41,10 +40,10 @@ async function holders(db: Db, eventId: string, before: string, after: string, s
      ) people where email > $3 order by email, rank limit ${CHUNK}`, [eventId, before, after]);
   return {
     mails: rows.map((row) => {
-      const { subject, lines } = write([`Hi ${row.name},`]);
+      const mail = { ...about, to: row.email, lines: [`Hi ${row.name}, ${about.lines[0]}`, ...about.lines.slice(1)] };
       return row.reference
-        ? { to: row.email, subject, lines, button: row.orders > 1 ? { label: "Find my tickets", url: `${site}/find-ticket` } : { label: "View my ticket", url: `${site}/tickets/${row.reference}` } }
-        : { to: row.email, subject, lines: [...lines, `${row.buyer} bought your ticket. Ask them for your QR code if you don’t have it yet.`] };
+        ? { ...mail, button: row.orders > 1 ? { label: "Find my tickets", url: `${site}/find-ticket` } : { label: "Download my ticket (PDF)", url: `${site}/api/orders/${row.reference}/ticket.pdf` } }
+        : { ...mail, note: `${row.buyer} bought your ticket. Ask them for your QR code if you don’t have it yet.` };
     }),
   };
 }
@@ -54,8 +53,9 @@ type Payload = Record<string, string>;
 export async function mailHolders(db: Db, bulk: BulkMailer, payload: Payload, site: string): Promise<void> {
   const event = await one(db, "select 1 from events where id = $1 and status = 'published'", [payload.event]);
   if (!event) return;
-  const lines = JSON.parse(payload.lines) as string[];
-  await sendAll(db, bulk, "mail.holders", payload, (after) => holders(db, payload.event, payload.before, after, site, ([hello]) => ({ subject: payload.subject, lines: [`${hello} ${lines[0]}`, ...lines.slice(1)] })));
+  const { card, googleUrl } = await mailEvent(db, payload.event, site);
+  const about = { subject: payload.subject, title: payload.title, lines: JSON.parse(payload.lines) as string[], event: card, more: [{ label: payload.again ? "Update my Google Calendar" : "Add to Google Calendar", url: googleUrl }] };
+  await sendAll(db, bulk, "mail.holders", payload, (after) => holders(db, payload.event, payload.before, after, site, about));
 }
 
 /** Queues a reminder for each event that starts within a day, unless it was only just created. */
@@ -70,7 +70,7 @@ export async function queueReminders(db: Db): Promise<number> {
     for (const event of due) {
       const id = `reminder:${event.id}:${event.starts_at.getTime()}`;
       await addJob(t, "mail.holders", id, {
-        id, event: event.id, before: new Date().toISOString(), subject: `${event.title} is almost here`,
+        id, event: event.id, before: new Date().toISOString(), subject: `${event.title} is almost here`, title: "See you soon",
         lines: JSON.stringify([`${event.title} starts on ${when(event.starts_at)}.`, event.link ? `Join online here: ${event.link}` : `Where: ${event.venue}. Have your QR code ready at the entrance.`]),
       });
     }
@@ -102,7 +102,7 @@ export async function writeChange(db: Db, { event: id, before }: Payload): Promi
     ];
     if (!lines.length) return;
     const key = `change:${id}:${Date.parse(before)}`;
-    await addJob(t, "mail.holders", key, { id: key, event: id, before, subject: `${event.title}: please note the change`, lines: JSON.stringify([`the organizer changed ${event.title}.`, ...lines, "Your ticket still works."]) });
+    await addJob(t, "mail.holders", key, { id: key, event: id, before, subject: `${event.title}: please note the change`, title: "Please note the change", again: "yes", lines: JSON.stringify([`the organizer changed ${event.title}.`, ...lines, "Your ticket still works."]) });
   });
 }
 
@@ -124,10 +124,13 @@ export async function emailSales(db: Db, mail: Mailer, eventId: string, site: st
      where e.id = $1 limit 1`, [eventId]);
   if (!row) return;
   if (row.tickets && !row.muted) {
+    const { card } = await mailEvent(db, eventId, site);
     const what = `${row.tickets.toLocaleString("en-NG")} new ${row.tickets === 1 ? "ticket" : "tickets"}`;
     await mail({
-      to: row.email, subject: `${what} for ${row.title}`,
-      lines: [`Hi ${row.name}, ${row.net ? `you sold ${what} for ${naira(row.net)}` : `people got ${what}`} to ${row.title}.`, `That makes ${row.sold.toLocaleString("en-NG")} of ${row.total.toLocaleString("en-NG")}.`, "We send this at most once an hour. You can switch it off in the event’s settings."],
+      to: row.email, subject: `${what} for ${row.title}`, title: `${what.charAt(0).toUpperCase()}${what.slice(1)}`, event: card,
+      lines: [`Hi ${row.name}, ${row.net ? `you sold ${what} for ${naira(row.net)}` : `people got ${what}`} to ${row.title}.`],
+      facts: [["New", what.replace("new ", "")], ...(row.net ? [["Your sales", naira(row.net)] as [string, string]] : []), ["Sold so far", `${row.sold.toLocaleString("en-NG")} of ${row.total.toLocaleString("en-NG")}`]],
+      note: "We send this at most once an hour. You can switch it off in the event’s settings.",
       button: { label: "Open my event", url: `${site}/workspace/${row.slug}` },
     }, `sales-${eventId}-${row.last?.getTime() ?? 0}`);
   }
@@ -168,16 +171,17 @@ export async function inviteGuests(t: Tx, event: { id: string; ends_at: Date }, 
 }
 
 export async function mailInvites(db: Db, bulk: BulkMailer, payload: Payload, site: string): Promise<void> {
-  const event = await one<{ title: string; slug: string; starts_at: Date; venue: string; host: string; organization_id: string }>(
-    db, "select e.title, e.slug, e.starts_at, e.details->>'venue' as venue, coalesce(e.details->>'host', o.name) as host, e.organization_id from events e join organizations o on o.id = e.organization_id where e.id = $1 and e.status = 'published' and e.ends_at > now()", [payload.event]);
+  const event = await one<{ title: string; slug: string; host: string; organization_id: string }>(
+    db, "select e.title, e.slug, coalesce(e.details->>'host', o.name) as host, e.organization_id from events e join organizations o on o.id = e.organization_id where e.id = $1 and e.status = 'published' and e.ends_at > now()", [payload.event]);
   if (!event) return;
+  const { card } = await mailEvent(db, payload.event, site);
   await sendAll(db, bulk, "mail.invites", payload, async (after) => {
     const guests = await many<{ email: string; key: string }>(
       db, `select email, key from guest_invites i where batch = $1 and email > $2 and not exists (select 1 from mail_optouts x where x.organization_id = $3 and x.email = i.email) order by email limit ${CHUNK}`, [payload.batch, after, event.organization_id]);
     return {
       mails: guests.map(({ email, key }) => ({
-        to: email, subject: `You’re invited: ${event.title}`,
-        lines: [`${event.host} invited you to ${event.title}.`, ...(payload.message ? [`“${payload.message}”`] : []), `When: ${when(event.starts_at)}.`, `Where: ${event.venue}.`],
+        to: email, subject: `You’re invited: ${event.title}`, title: "You’re invited", event: card,
+        lines: [`${event.host} invited you to ${event.title}.`, ...(payload.message ? [`“${payload.message}”`] : [])],
         button: { label: "See the event", url: `${site}/events/${event.slug}` }, unsubscribe: `${site}/unsubscribe?k=${key}`,
       })),
     };

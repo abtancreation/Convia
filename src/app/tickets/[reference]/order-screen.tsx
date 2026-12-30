@@ -1,6 +1,6 @@
 "use client";
 
-import { DocumentText } from "iconsax-reactjs";
+import { CalendarAdd, DocumentText } from "iconsax-reactjs";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -11,6 +11,7 @@ import { glassPill, panel, yellowPill } from "@/components/checkout/styles";
 import { TopRow } from "@/components/ticketing/TopRow";
 import { TicketStub } from "@/components/tickets/TicketStub";
 import { useGuestList } from "@/hooks/useGuestList";
+import { googleCalendar } from "@/lib/calendar";
 import { live } from "@/lib/live";
 import { checkPayment, getOrder, type OpenOrder as Loaded } from "@/services/orderService";
 
@@ -125,7 +126,15 @@ function Tickets({ order, event }: Loaded) {
   const picture = useRef<HTMLDivElement>(null);
   const next = (index + 1) % order.quantity;
 
+  const files = `/api/orders/${order.reference}`;
+  const startsAt = new Date(event.startsAt);
+  const calendar = googleCalendar({
+    id: event.slug, title: event.title, startsAt, endsAt: new Date(event.endsAt ?? startsAt.getTime() + 4 * 3_600_000), where: event.link && event.venue === "Online" ? event.link : event.venue,
+    details: event.link ? `Join online: ${event.link}` : "Your ticket is in your email from Convia.",
+  });
+
   async function download() {
+    if (live) return void window.open(`${files}/ticket.pdf`, "_blank");
     if (!picture.current) return;
     setSaving(true);
     try {
@@ -170,6 +179,8 @@ function Tickets({ order, event }: Loaded) {
         )}
         <div className="flex flex-col gap-3">
           <button type="button" disabled={saving} onClick={download} className={`${yellowPill} cursor-pointer lg:hidden`}>{saving ? "Saving…" : "Download Ticket"}</button>
+          <a href={calendar} target="_blank" rel="noreferrer" className={glassPill}><CalendarAdd size="1.25rem" className="mr-2" /> Add to Google Calendar</a>
+          {live && <a href={`${files}/event.ics`} className="py-2 text-center text-sm font-light underline">Add to Apple or Outlook calendar</a>}
           {order.quantity > 1 && (
             <button type="button" onClick={() => setIndex(next)} className={`${glassPill} cursor-pointer`}>View ticket {next + 1} of {order.quantity}</button>
           )}

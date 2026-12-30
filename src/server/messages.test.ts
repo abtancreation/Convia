@@ -25,11 +25,11 @@ describe("bulk email", () => {
       response.writeHead(answer[0], { "content-type": "application/json" }).end(JSON.stringify(answer[1]));
     });
     await new Promise<void>((done) => server.listen(0, done));
-    const send = resendMany("key", "Convia <a@b.c>", `http://localhost:${(server.address() as AddressInfo).port}`);
+    const send = resendMany({ apiKey: "key", from: "Convia <a@b.c>", site, base: `http://localhost:${(server.address() as AddressInfo).port}` });
     const mail: Mail = { to: "a@example.com", subject: "Hi", lines: ["<b>Hi</b>"], unsubscribe: `${site}/unsubscribe?k=1` };
     await send([mail], "k1");
     expect(seen[0]).toMatchObject({ key: "k1", body: [{ headers: { "List-Unsubscribe": `<${site}/api/unsubscribe?k=1>` } }] });
-    expect(html(mail)).not.toContain("<b>Hi</b>");
+    expect(html(mail, site)).not.toContain("<b>Hi</b>");
     answer = [409, { name: "invalid_idempotent_request" }];
     await send([mail], "k1");
     answer = [429, { name: "daily_quota_exceeded" }];
@@ -209,7 +209,10 @@ describe.skipIf(!url)("messages", () => {
     expect((await showOrder(db, reference, "seal"))!.event.link).toBe("https://meet.test/abc");
     const mails: Mail[] = [];
     const { id } = (await one<{ id: string }>(db, "select id from orders where reference = $1", [reference]))!;
-    await emailTickets(db, async (mail) => { mails.push(mail); }, id, site);
+    await emailTickets(db, async (mail) => { mails.push(mail); }, id, { site, ticketSecret: "seal" });
     expect(mails[0].lines.join(" ")).toContain("https://meet.test/abc");
+    expect(mails[0].files!.map((file) => file.name)).toEqual(["convia-ticket.pdf", "event.ics"]);
+    expect(mails[0].files![0].content.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(mails[0].files![1].content.toString().replace(/\r\n /g, "")).toContain("LOCATION:https://meet.test/abc");
   });
 });

@@ -51,7 +51,7 @@ export async function signUp(db: Db, mail: Mailer, input: unknown, site: string,
     await mail(
       taken
         ? { to: wanted.email, subject: "You already have a Convia account", lines: ["Someone tried to create a Convia account with this email, but you already have one.", "If that was you, just log in. If not, you can ignore this email."], button: { label: "Log in", url: `${site}/login` } }
-        : { to: wanted.email, subject: `${code} is your Convia code`, lines: [`Hi ${wanted.name}, type this code to finish creating your account.`], code });
+        : { to: wanted.email, subject: `${code} is your Convia code`, title: "Welcome to Convia", lines: [`Hi ${wanted.name}, type this code to finish creating your account.`], code });
   } catch {
     throw new Problem("We couldn’t send your code. Please try again.", 502);
   }

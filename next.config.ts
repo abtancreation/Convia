@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BACKEND: keys.every((key) => process.env[key]) ? "on" : "",
     NEXT_PUBLIC_GOOGLE: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? "on" : "",
   },
+  // The PDF ticket reads its fonts and pictures from here.
+  outputFileTracingIncludes: { "/api/**": ["./assets/ticket/**"] },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

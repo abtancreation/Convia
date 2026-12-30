@@ -30,8 +30,8 @@ const draft = (change: Partial<EventDraft> = {}): EventDraft => ({
 
 describe("emails", () => {
   it("never let someone's name become part of the page", () => {
-    const text = html({ to: "a@b.co", subject: "", lines: ["Hi <img src=x onerror=alert(1)>"], button: { label: "Go", url: 'https://x.co/"><b>' } });
-    expect(text).not.toContain("<img");
+    const text = html({ to: "a@b.co", subject: "", lines: ["Hi <img src=x onerror=alert(1)>"], button: { label: "Go", url: 'https://x.co/"><b>' } }, "https://convia.test");
+    expect(text).not.toContain("<img src=x");
     expect(text).not.toContain('"><b>');
   });
 });
@@ -166,7 +166,7 @@ describe.skipIf(!url)("accounts and events with a database", () => {
     expect(work.guests).toHaveLength(2);
     const post = inbox();
     await emailMyTickets(db, post.mail, { email: buyer.email.toUpperCase() }, site);
-    expect(post.last().lines.join()).toContain(order.reference);
+    expect(JSON.stringify(post.last().more)).toContain(order.reference);
   });
 
   it("lets one server a minute do the background work", async () => {

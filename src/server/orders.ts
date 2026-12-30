@@ -6,7 +6,10 @@ import { many, one, tx, type Db, type Tx } from "./db";
 import { getEvent } from "./events";
 import { addJob } from "./jobs";
 import type { Mailer } from "./mail";
+import { calendarFile } from "../lib/calendar";
+import { mailEvent } from "./cards";
 import { announceSale } from "./messages";
+import { ticketPdf } from "./ticketPdf";
 import type { Payment, Paystack } from "./paystack";
 import { Problem } from "./problem";
 import { queueRefund } from "./refunds";
@@ -273,19 +276,26 @@ export async function checkDiscount(db: Db, input: unknown): Promise<{ code: str
   return { code: row.code, percentOff: row.percent_off };
 }
 
-type Mailed = { reference: string; title: string; starts_at: Date; link: string | null; tier: string; quantity: number; buyer_name: string; buyer_email: string };
-const day = new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
 
-/** Sends the buyer the link to their tickets. */
-export async function emailTickets(db: Db, mail: Mailer, orderId: string, site: string): Promise<void> {
-  const order = await one<Mailed>(
-    db, "select o.reference, o.quantity, o.buyer_name, o.buyer_email, e.title, e.starts_at, e.details->>'link' as link, t.name as tier from orders o join events e on e.id = o.event_id join ticket_types t on t.id = o.ticket_type_id where o.id = $1 and o.status = 'paid'", [orderId]);
+/** Sends the buyer their tickets as a PDF, with buttons that put the event in their calendar. */
+export async function emailTickets(db: Db, mail: Mailer, orderId: string, { site, ticketSecret }: { site: string; ticketSecret: string }): Promise<void> {
+  const order = await one<{ event_id: string; reference: string; quantity: number; total: number; buyer_name: string; buyer_email: string; tier: string }>(
+    db, "select o.event_id, o.reference, o.quantity, o.total, o.buyer_name, o.buyer_email, t.name as tier from orders o join ticket_types t on t.id = o.ticket_type_id where o.id = $1 and o.status = 'paid'", [orderId]);
   if (!order) return;
-  const what = order.quantity === 1 ? `your ${order.tier} ticket` : `your ${order.quantity} ${order.tier} tickets`;
+  const { card, calendar, googleUrl, link } = await mailEvent(db, order.event_id, site);
+  const single = order.quantity === 1;
+  // The email has a link to the same PDF, so it still goes out if drawing one fails now.
+  const pdf = await ticketPdf(db, order.reference, ticketSecret).catch((error) => { console.error("ticket pdf", error); return null; });
   await mail({
-    to: order.buyer_email, subject: `Your ticket for ${order.title}`,
-    lines: [`Hi ${order.buyer_name}, ${what} for ${order.title} ${order.quantity === 1 ? "is" : "are"} ready.`, `${day.format(order.starts_at)}, Lagos time.`, ...(order.link ? [`Join online here: ${order.link}`] : []), "Open the link and show the QR code at the entrance. Keep this email private: anyone with the link can use your ticket."],
-    button: { label: order.quantity === 1 ? "View my ticket" : "View my tickets", url: `${site}/tickets/${order.reference}` },
+    to: order.buyer_email, subject: `Your ticket for ${card.title}`, title: single ? "Your ticket is ready" : "Your tickets are ready",
+    lines: [`Hi ${order.buyer_name}, you’re going to ${card.title}. Your ${single ? "ticket is" : `${order.quantity} tickets are`} in the PDF.`, ...(link ? [`Join online here: ${link}`] : ["Show the QR code at the entrance, printed or on your phone."])],
+    event: card,
+    facts: [["Ticket", `${order.quantity} × ${order.tier}`], ["Total", order.total ? naira(order.total) : "Free"], ["Order", order.reference]],
+    button: { label: single ? "Download my ticket (PDF)" : "Download my tickets (PDF)", url: `${site}/api/orders/${order.reference}/ticket.pdf` },
+    more: [{ label: "Add to Google Calendar", url: googleUrl }, { label: "Add to Apple or Outlook calendar", url: `${site}/api/orders/${order.reference}/event.ics` }],
+    note: `Keep this email private: anyone with your PDF can use your ${single ? "ticket" : "tickets"}.`,
+    files: [...(pdf ? [{ name: `convia-${single ? "ticket" : "tickets"}.pdf`, type: "application/pdf", content: Buffer.from(pdf) }] : []), { name: "event.ics", type: "text/calendar", content: Buffer.from(calendarFile(calendar)) }],
   }, `tickets-${order.reference}`);
 }
 
@@ -295,5 +305,5 @@ export async function emailMyTickets(db: Db, mail: Mailer, input: unknown, site:
   const orders = await many<{ reference: string; title: string }>(
     db, "select o.reference, e.title from orders o join events e on e.id = o.event_id where o.buyer_email = $1 and o.status = 'paid' and e.ends_at > now() order by e.starts_at limit 20", [email]);
   if (!orders.length) return;
-  await mail({ to: email, subject: "Your Convia tickets", lines: ["Here are your tickets. Keep this email private: anyone with a link can use the ticket.", ...orders.map((order) => `${order.title}: ${site}/tickets/${order.reference}`)] });
+  await mail({ to: email, subject: "Your Convia tickets", title: "Here are your tickets", lines: ["Tap an event to open its tickets."], more: orders.map((order) => ({ label: order.title, url: `${site}/tickets/${order.reference}` })), note: "Keep this email private: anyone with a link can use the ticket." });
 }

@@ -23,13 +23,15 @@ export function backend(): Backend {
   const { DATABASE_URL, PAYSTACK_SECRET_KEY, TICKET_SECRET, RESEND_API_KEY, MAIL_FROM, NEXT_PUBLIC_SITE_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
   if (!DATABASE_URL || !PAYSTACK_SECRET_KEY || !TICKET_SECRET) throw new Problem("The backend isn’t connected yet.", 503);
   shared.conviaDb ??= connect(DATABASE_URL, Number(process.env.DATABASE_POOL ?? 5));
+  const site = NEXT_PUBLIC_SITE_URL ?? (VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+  const sender = RESEND_API_KEY && MAIL_FROM ? { apiKey: RESEND_API_KEY, from: MAIL_FROM, site, base: process.env.RESEND_URL } : null;
   return {
     db: shared.conviaDb,
     pay: paystack(PAYSTACK_SECRET_KEY, process.env.PAYSTACK_URL),
-    mail: RESEND_API_KEY && MAIL_FROM ? resend(RESEND_API_KEY, MAIL_FROM, process.env.RESEND_URL) : null,
-    bulk: RESEND_API_KEY && MAIL_FROM ? resendMany(RESEND_API_KEY, MAIL_FROM, process.env.RESEND_URL) : null,
+    mail: sender && resend(sender),
+    bulk: sender && resendMany(sender),
     ticketSecret: TICKET_SECRET,
-    site: NEXT_PUBLIC_SITE_URL ?? (VERCEL_PROJECT_PRODUCTION_URL ? `https://${VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
+    site,
   };
 }
 
@@ -40,9 +42,9 @@ export function mailer({ mail }: Backend): Mailer {
 }
 
 /** Work this server can do. Ticket emails wait in line until a sender is connected. */
-export const handlers = ({ db, pay, mail, bulk, site }: Backend): Handlers => ({
+export const handlers = ({ db, pay, mail, bulk, ticketSecret, site }: Backend): Handlers => ({
   ...(mail && {
-    "email.tickets": ({ order }) => emailTickets(db, mail, order, site),
+    "email.tickets": ({ order }) => emailTickets(db, mail, order, { site, ticketSecret }),
     "email.cancelled": ({ order }) => emailCancelled(db, mail, order, site),
     "email.payout": ({ payout }) => emailPayout(db, mail, payout, site),
     "email.payout-done": ({ payout }) => emailPayoutDone(db, mail, payout, site),

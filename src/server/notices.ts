@@ -11,7 +11,7 @@ export async function emailCancelled(db: Db, mail: Mailer, orderId: string, site
      from orders o join events e on e.id = o.event_id left join refunds r on r.order_id = o.id where o.id = $1`, [orderId]);
   if (!order) return;
   await mail({
-    to: order.buyer_email, subject: `${order.title} was cancelled`,
+    to: order.buyer_email, subject: `${order.title} was cancelled`, title: "This event was cancelled",
     lines: [
       `Hi ${order.buyer_name}, we’re sorry: ${order.title} will no longer hold, and your ticket won’t work at the entrance.`,
       `The organizer’s reason: ${order.cancel_reason}`,
@@ -31,9 +31,10 @@ export async function emailPayout(db: Db, mail: Mailer, payoutId: string, site: 
      where p.id = $1 and p.status = 'pending' limit 1`, [payoutId]);
   if (!payout) return;
   await mail({
-    to: payout.email, subject: `Withdrawal of ${naira(payout.amount)} requested`,
-    lines: [`Hi ${payout.name}, ${naira(payout.amount - payout.fee)} from ${payout.title} will go to ${payout.bank_name} •••• ${payout.last4} in about an hour.`, "If this wasn’t you, cancel it now and change your password."],
-    button: { label: "See this withdrawal", url: `${site}/workspace/${payout.slug}/payouts` },
+    to: payout.email, subject: `Withdrawal of ${naira(payout.amount)} requested`, title: "Confirm it was you",
+    lines: [`Hi ${payout.name}, a withdrawal from ${payout.title} was requested with your payout PIN. The money leaves in about an hour.`, "If this wasn’t you, cancel it now, then change your PIN and your password."],
+    facts: [["Amount", naira(payout.amount)], ["Bank fee", naira(payout.fee)], ["You receive", naira(payout.amount - payout.fee)], ["To", `${payout.bank_name} •••• ${payout.last4}`], ["Reference", payout.reference]],
+    button: { label: "See or cancel this withdrawal", url: `${site}/workspace/${payout.slug}/payouts` },
   }, `payout-${payout.reference}`);
 }
 
@@ -52,6 +53,7 @@ export async function emailPayoutDone(db: Db, mail: Mailer, payoutId: string, si
     lines: paid
       ? [`Hi ${payout.name}, we sent ${naira(payout.amount - payout.fee)} from ${payout.title} to ${payout.bank_name} •••• ${payout.last4}.`]
       : [`Hi ${payout.name}, ${payout.bank_name} didn’t accept ${naira(payout.amount)} from ${payout.title}.${payout.reason ? ` The reason: ${payout.reason}` : ""}`, "The money is back in your balance. Check your bank account and try again."],
+    facts: [["Amount", naira(payout.amount)], ["To", `${payout.bank_name} •••• ${payout.last4}`], ["Reference", payout.reference]],
     button: { label: "See my payouts", url: `${site}/workspace/${payout.slug}/payouts` },
   }, `payout-${payout.status}-${payout.reference}`);
 }

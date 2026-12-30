@@ -46,7 +46,7 @@ export async function startAccount(db: Db, pay: Paystack, mail: Mailer, user: { 
      values ($1, $2, (select id from bank_accounts where id = $3 and organization_id = $2), $4, $5, $6, $7, $8, now() + make_interval(mins => $9)) returning id`,
     [user.id, organization, replaces ?? null, chosen.name, name, last4, recipient, sha256(`${user.id}${code}`), MINUTES]);
   try {
-    await mail({ to: user.email, subject: `${code} is your Convia code`, lines: [`Hi ${user.name}, type this code to send your ticket money to ${chosen.name} •••• ${last4}, ${name}.`, "If you didn’t ask for this, don’t share the code, and change your Convia password."], code });
+    await mail({ to: user.email, subject: `${code} is your Convia code`, title: "Confirm your bank account", lines: [`Hi ${user.name}, type this code to send your ticket money to ${chosen.name} •••• ${last4}, ${name}.`, "If you didn’t ask for this, don’t share the code, and change your Convia password."], code });
   } catch {
     throw new Problem("We couldn’t send your code. Please try again.", 502);
   }
