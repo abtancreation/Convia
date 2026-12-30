@@ -10,7 +10,7 @@ export const POST = (request: Request) =>
   reply(async () => {
     const raw = Buffer.from(await request.arrayBuffer());
     const app = backend();
-    const keys = { webhookSecret: process.env.PAYSTACK_WEBHOOK_SECRET, secretKey: process.env.PAYSTACK_SECRET_KEY };
+    const keys = { webhookSecret: process.env.PAYSTACK_WEBHOOK_SECRET, secretKey: process.env.PAYSTACK_SECRET_KEY?.trim() };
     if (!isFromPaystack(raw, request.headers, keys)) throw new Problem("That message isn’t from Paystack.", 401);
     await keepMessage(app.db, raw);
     after(async () => {

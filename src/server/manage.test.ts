@@ -21,7 +21,8 @@ const pay: Paystack = {
   async findPayment() { return null; },
   async refund() { return { id: "1" }; },
   async transfer() {},
-  async banks() { return [{ code: "057", name: "Zenith Bank" }, { code: "058", name: "GTBank" }]; },
+  async check() { return "ok"; },
+    async banks() { return [{ code: "057", name: "Zenith Bank" }, { code: "058", name: "GTBank" }]; },
   async accountName({ number }) { return number === "0000000000" ? null : "ADA OBI"; },
   async saveAccount({ number }) { return `RCP_${number}`; },
 };

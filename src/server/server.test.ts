@@ -23,6 +23,7 @@ function pretend() {
     async findPayment(reference) { return payments.get(reference) ?? null; },
     async refund(input) { sent.refunds.push(input); return { id: "1" }; },
     async transfer(input) { sent.transfers.push(input); },
+    async check() { return "ok"; },
     async banks() { return [{ code: "057", name: "Zenith Bank" }, { code: "058", name: "GTBank" }]; },
     async accountName({ number }) { return number === "0000000000" ? null : "ADA OBI"; },
     async saveAccount({ number }) { return `RCP_${number.slice(-4)}`; },

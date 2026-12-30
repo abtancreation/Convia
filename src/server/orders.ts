@@ -98,7 +98,8 @@ export async function createOrder(db: Db, pay: Paystack, input: OrderInput, site
     });
     await db.query("update orders set checkout_url = $2 where id = $1", [order.id, url]);
     return { reference: order.reference, status: "pending", total: order.total, payAt: url };
-  } catch {
+  } catch (error) {
+    console.error("Paystack could not start a payment:", error instanceof Error ? error.message : error);
     await release(db, order.id);
     throw new Problem("We couldn’t reach Paystack. Nothing was charged. Please try again.", 502);
   }

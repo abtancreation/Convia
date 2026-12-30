@@ -14,9 +14,13 @@ export type Paystack = {
   accountName(input: { number: string; bank: string }): Promise<string | null>;
   /** Saves an account with Paystack. Only the code it returns is kept by us. */
   saveAccount(input: { name: string; number: string; bank: string }): Promise<string>;
+  /** "ok", or in a few words why payments can't work. */
+  check(): Promise<string>;
 };
 
-export function paystack(secretKey: string, base = "https://api.paystack.co"): Paystack {
+export function paystack(givenKey: string, base = "https://api.paystack.co"): Paystack {
+  // A space or line break copied along with the key would make every request fail.
+  const secretKey = givenKey.trim();
   async function call(path: string, body?: unknown) {
     const response = await fetch(base + path, {
       method: body ? "POST" : "GET",
@@ -48,6 +52,11 @@ export function paystack(secretKey: string, base = "https://api.paystack.co"): P
       const { ok, message, data } = await call("/transfer", { source: "balance", currency: "NGN", reference, amount, recipient, reason });
       if (!ok) throw new Error(message);
       if (data.status === "otp") throw new Error("Paystack is asking for a one-time code. Turn that off for transfers in the dashboard.");
+    },
+    async check() {
+      if (!/^sk_(test|live)_/.test(secretKey)) return "that is not a secret key";
+      const { ok, code } = await call("/balance").catch(() => ({ ok: false, code: 0 }));
+      return ok ? "ok" : code === 401 ? "key refused" : code ? `error ${code}` : "no answer";
     },
     async banks() {
       const { ok, message, data } = await call("/bank?currency=NGN&perPage=100");
